@@ -363,27 +363,7 @@ class G1FlatEnvCfg(ManagerBasedRLEnvCfg):
             self.scene.contact_forces.update_period = self.sim.dt
         self.actions.joint_pos.scale = beyondmimic_action_scale
 
-        self.run_name = "".join(
-            [
-                "G1Flat",
-                (
-                    f"_feetAirTime{self.rewards.feet_air_time.weight:.2f}"
-                    if self.rewards.feet_air_time is not None
-                    else ""
-                ),
-                f"_standStill{-self.rewards.stand_still.weight:.2f}" if self.rewards.stand_still is not None else "",
-                (
-                    f"_actionRate{-self.rewards.action_rate_l2.weight:.2f}"
-                    if self.rewards.action_rate_l2 is not None
-                    else ""
-                ),
-                (
-                    f"_jointDeviationKnee{-self.rewards.joint_deviation_knee.weight:.2f}"
-                    if self.rewards.joint_deviation_knee is not None
-                    else ""
-                ),
-            ]
-        )
+        self.run_name = ""
 
 
 @configclass

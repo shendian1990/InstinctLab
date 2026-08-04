@@ -1,0 +1,147 @@
+<mujoco model="t5 scene">
+  <include file="t5.xml"/>
+
+  <statistic center="0 0 0.25" extent="0.8"/>
+
+  <visual>
+    <headlight diffuse="0.6 0.6 0.6" ambient="0.3 0.3 0.3" specular="0 0 0"/>
+    <rgba haze="0.15 0.25 0.35 1"/>
+    <global azimuth="-130" elevation="-20"/>
+  </visual>
+
+  <asset>
+    <texture type="skybox" builtin="gradient" rgb1="0.3 0.5 0.7" rgb2="0 0 0" width="512" height="3072"/>
+    <texture type="2d" name="groundplane" builtin="checker" mark="edge" rgb1="0.2 0.3 0.4" rgb2="0.1 0.2 0.3"
+      markrgb="0.8 0.8 0.8" width="300" height="300"/>
+    <material name="groundplane" texture="groundplane" texuniform="true" texrepeat="5 5" reflectance="0.2"/>
+    <hfield name="perlin_hfield" size="1.0 0.75 0.2 0.2" file="../mjcf/height_field.png"/>
+    <hfield name="image_hfield" size="1.0 1.0 0.02 0.1" file="../mjcf/unitree_hfield.png"/>
+  </asset>
+
+  <worldbody>
+    <light pos="0 0 1.5" dir="0 0 -1" directional="true"/>
+    <geom name="floor" size="0 0 0.05" type="plane" material="groundplane"/>
+
+    <geom pos="1.5 0.0 0.1" type="box" size="0.5 0.75 0.1" quat="1.0 0.0 0.0 0.0"/>
+    <geom pos="1.5 0.0 0.25" type="cylinder" size="0.5 0.25 0.25" quat="1.0 0.0 0.0 0.0"/>
+    <geom pos="2.0 2.0 0.5" type="box" size="1.5 0.75 0.05" quat="0.968912421710645 0.0 -0.24740395925452296 0.0"/>
+
+    <geom pos="4.2 4.0 0.075" type="box" size="0.1 1.75 0.075"/>
+    <geom pos="4.4 4.0 0.225" type="box" size="0.1 1.75 0.075"/>
+    <geom pos="4.6 4.0 0.375" type="box" size="0.1 1.75 0.075"/>
+    <geom pos="4.8 4.0 0.525" type="box" size="0.1 1.75 0.075"/>
+    <geom pos="5.0 4.0 0.675" type="box" size="0.1 1.75 0.075"/>
+    <geom pos="5.2 4.0 0.825" type="box" size="0.1 1.75 0.075"/>
+    <geom pos="5.4 4.0 0.975" type="box" size="0.1 1.75 0.075"/>
+    <geom pos="5.6 4.0 1.125" type="box" size="0.1 1.75 0.075"/>
+    <geom pos="5.8 4.0 1.275" type="box" size="0.1 1.75 0.075"/>
+    <geom pos="6.0 4.0 1.425" type="box" size="0.1 1.75 0.075"/>
+    <geom pos="6.2 4.0 1.425" type="box" size="0.1 1.75 0.075"/>
+    <geom pos="6.4 4.0 1.425" type="box" size="0.1 1.75 0.075"/>
+    <geom pos="6.6 4.0 1.425" type="box" size="0.1 1.75 0.075"/>
+    <geom pos="6.8 4.0 1.425" type="box" size="0.1 1.75 0.075"/>
+    <geom pos="7.0 4.0 1.425" type="box" size="0.1 1.75 0.075"/>
+    <geom pos="7.2 4.0 1.425" type="box" size="0.1 1.75 0.075"/>
+    <geom pos="7.4 4.0 1.425" type="box" size="0.1 1.75 0.075"/>
+    <geom pos="7.6 4.0 1.425" type="box" size="0.1 1.75 0.075"/>
+    <geom pos="7.8 4.0 1.425" type="box" size="0.1 1.75 0.075"/>
+    <geom pos="8.0 4.0 1.425" type="box" size="0.1 1.75 0.075"/>
+    <geom pos="8.2 4.0 1.425" type="box" size="0.1 1.75 0.075"/>
+    <geom pos="8.4 4.0 1.425" type="box" size="0.1 1.75 0.075"/>
+    <geom pos="8.6 4.0 1.425" type="box" size="0.1 1.75 0.075"/>
+    <geom pos="8.8 4.0 1.425" type="box" size="0.1 1.75 0.075"/>
+    <geom pos="10.174038 4.0 0.706699" type="box" size="1.5 1.75 0.05" quat="0.965925826 0.0 0.258819045 0.0"/>
+
+    <geom pos="4.2 8.0 0.1" type="box" size="0.1 1.75 0.1"/>
+    <geom pos="4.4 8.0 0.3" type="box" size="0.1 1.75 0.1"/>
+    <geom pos="4.6 8.0 0.5" type="box" size="0.1 1.75 0.1"/>
+    <geom pos="4.8 8.0 0.7" type="box" size="0.1 1.75 0.1"/>
+    <geom pos="5.0 8.0 0.9" type="box" size="0.1 1.75 0.1"/>
+    <geom pos="5.2 8.0 1.1" type="box" size="0.1 1.75 0.1"/>
+    <geom pos="5.4 8.0 1.3" type="box" size="0.1 1.75 0.1"/>
+    <geom pos="5.6 8.0 1.5" type="box" size="0.1 1.75 0.1"/>
+    <geom pos="5.8 8.0 1.7" type="box" size="0.1 1.75 0.1"/>
+    <geom pos="6.0 8.0 1.9" type="box" size="0.1 1.75 0.1"/>
+    <geom pos="6.2 8.0 1.9" type="box" size="0.1 1.75 0.1"/>
+    <geom pos="6.4 8.0 1.9" type="box" size="0.1 1.75 0.1"/>
+    <geom pos="6.6 8.0 1.9" type="box" size="0.1 1.75 0.1"/>
+    <geom pos="6.8 8.0 1.9" type="box" size="0.1 1.75 0.1"/>
+    <geom pos="7.0 8.0 1.9" type="box" size="0.1 1.75 0.1"/>
+    <geom pos="7.2 8.0 1.9" type="box" size="0.1 1.75 0.1"/>
+    <geom pos="7.4 8.0 1.9" type="box" size="0.1 1.75 0.1"/>
+    <geom pos="7.6 8.0 1.9" type="box" size="0.1 1.75 0.1"/>
+    <geom pos="7.8 8.0 1.9" type="box" size="0.1 1.75 0.1"/>
+    <geom pos="8.0 8.0 1.9" type="box" size="0.1 1.75 0.1"/>
+    <geom pos="8.2 8.0 1.9" type="box" size="0.1 1.75 0.1"/>
+    <geom pos="8.4 8.0 1.9" type="box" size="0.1 1.75 0.1"/>
+    <geom pos="8.6 8.0 1.9" type="box" size="0.1 1.75 0.1"/>
+    <geom pos="8.8 8.0 1.9" type="box" size="0.1 1.75 0.1"/>
+    <geom pos="10.607051 8.0 0.956699" type="box" size="2.0 1.75 0.05" quat="0.965925826 0.0 0.258819045 0.0"/>
+
+    <geom pos="4.2 12.0 0.125" type="box" size="0.1 1.75 0.125"/>
+    <geom pos="4.4 12.0 0.375" type="box" size="0.1 1.75 0.125"/>
+    <geom pos="4.6 12.0 0.625" type="box" size="0.1 1.75 0.125"/>
+    <geom pos="4.8 12.0 0.875" type="box" size="0.1 1.75 0.125"/>
+    <geom pos="5.0 12.0 1.125" type="box" size="0.1 1.75 0.125"/>
+    <geom pos="5.2 12.0 1.375" type="box" size="0.1 1.75 0.125"/>
+    <geom pos="5.4 12.0 1.625" type="box" size="0.1 1.75 0.125"/>
+    <geom pos="5.6 12.0 1.875" type="box" size="0.1 1.75 0.125"/>
+    <geom pos="5.8 12.0 2.125" type="box" size="0.1 1.75 0.125"/>
+    <geom pos="6.0 12.0 2.375" type="box" size="0.1 1.75 0.125"/>
+    <geom pos="6.2 12.0 2.375" type="box" size="0.1 1.75 0.125"/>
+    <geom pos="6.4 12.0 2.375" type="box" size="0.1 1.75 0.125"/>
+    <geom pos="6.6 12.0 2.375" type="box" size="0.1 1.75 0.125"/>
+    <geom pos="6.8 12.0 2.375" type="box" size="0.1 1.75 0.125"/>
+    <geom pos="7.0 12.0 2.375" type="box" size="0.1 1.75 0.125"/>
+    <geom pos="7.2 12.0 2.375" type="box" size="0.1 1.75 0.125"/>
+    <geom pos="7.4 12.0 2.375" type="box" size="0.1 1.75 0.125"/>
+    <geom pos="7.6 12.0 2.375" type="box" size="0.1 1.75 0.125"/>
+    <geom pos="7.8 12.0 2.375" type="box" size="0.1 1.75 0.125"/>
+    <geom pos="8.0 12.0 2.375" type="box" size="0.1 1.75 0.125"/>
+    <geom pos="8.2 12.0 2.375" type="box" size="0.1 1.75 0.125"/>
+    <geom pos="8.4 12.0 2.375" type="box" size="0.1 1.75 0.125"/>
+    <geom pos="8.6 12.0 2.375" type="box" size="0.1 1.75 0.125"/>
+    <geom pos="8.8 12.0 2.375" type="box" size="0.1 1.75 0.125"/>
+    <geom pos="10.357823 12.0 1.211698" type="box" size="1.94409 1.75 0.05" quat="0.939692621 0.0 0.342020143 0.0"/>
+
+    <geom pos="4.2 16.0 0.15" type="box" size="0.1 1.75 0.15"/>
+    <geom pos="4.4 16.0 0.45" type="box" size="0.1 1.75 0.15"/>
+    <geom pos="4.6 16.0 0.75" type="box" size="0.1 1.75 0.15"/>
+    <geom pos="4.8 16.0 1.05" type="box" size="0.1 1.75 0.15"/>
+    <geom pos="5.0 16.0 1.35" type="box" size="0.1 1.75 0.15"/>
+    <geom pos="5.2 16.0 1.65" type="box" size="0.1 1.75 0.15"/>
+    <geom pos="5.4 16.0 1.95" type="box" size="0.1 1.75 0.15"/>
+    <geom pos="5.6 16.0 2.25" type="box" size="0.1 1.75 0.15"/>
+    <geom pos="5.8 16.0 2.55" type="box" size="0.1 1.75 0.15"/>
+    <geom pos="6.0 16.0 2.85" type="box" size="0.1 1.75 0.15"/>
+    <geom pos="6.2 16.0 2.85" type="box" size="0.1 1.75 0.15"/>
+    <geom pos="6.4 16.0 2.85" type="box" size="0.1 1.75 0.15"/>
+    <geom pos="6.6 16.0 2.85" type="box" size="0.1 1.75 0.15"/>
+    <geom pos="6.8 16.0 2.85" type="box" size="0.1 1.75 0.15"/>
+    <geom pos="7.0 16.0 2.85" type="box" size="0.1 1.75 0.15"/>
+    <geom pos="7.2 16.0 2.85" type="box" size="0.1 1.75 0.15"/>
+    <geom pos="7.4 16.0 2.85" type="box" size="0.1 1.75 0.15"/>
+    <geom pos="7.6 16.0 2.85" type="box" size="0.1 1.75 0.15"/>
+    <geom pos="7.8 16.0 2.85" type="box" size="0.1 1.75 0.15"/>
+    <geom pos="8.0 16.0 2.85" type="box" size="0.1 1.75 0.15"/>
+    <geom pos="8.2 16.0 2.85" type="box" size="0.1 1.75 0.15"/>
+    <geom pos="8.4 16.0 2.85" type="box" size="0.1 1.75 0.15"/>
+    <geom pos="8.6 16.0 2.85" type="box" size="0.1 1.75 0.15"/>
+    <geom pos="8.8 16.0 2.85" type="box" size="0.1 1.75 0.15"/>
+    <geom pos="10.655817 16.0 1.461698" type="box" size="2.333334 1.75 0.05" quat="0.939692621 0.0 0.342020143 0.0"/>
+
+    <geom pos="1.2 6.0 0.075" type="box" size="0.1 0.75 0.025"/>
+    <geom pos="1.4 6.0 0.225" type="box" size="0.1 0.75 0.025"/>
+    <geom pos="1.6 6.0 0.375" type="box" size="0.1 0.75 0.025"/>
+    <geom pos="1.8 6.0 0.525" type="box" size="0.1 0.75 0.025"/>
+    <geom pos="2.0 6.0 0.675" type="box" size="0.1 0.75 0.025"/>
+    <geom pos="2.2 6.0 0.825" type="box" size="0.1 0.75 0.025"/>
+    <geom pos="2.4 6.0 0.975" type="box" size="0.1 0.75 0.025"/>
+    <geom pos="2.6 6.0 1.125" type="box" size="0.1 0.75 0.025"/>
+    <geom pos="2.8 6.0 1.275" type="box" size="0.1 0.75 0.025"/>
+    <geom pos="3.0 6.0 1.425" type="box" size="0.1 0.75 0.025"/>
+
+    <geom type="hfield" hfield="perlin_hfield" pos="-1.5 4.0 0.0"/>
+    <geom type="hfield" hfield="image_hfield" pos="-1.5 2.0 0.0" quat="0.7073882691671999 0.0 0.0 -0.706825181105366"/>
+  </worldbody>
+</mujoco>

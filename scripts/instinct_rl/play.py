@@ -29,6 +29,13 @@ parser.add_argument("--env_cfg", action="store_true", default=False, help="Load 
 parser.add_argument("--agent_cfg", action="store_true", default=False, help="Load configuration from file.")
 parser.add_argument("--sample", action="store_true", default=False, help="Sample actions instead of using the policy.")
 parser.add_argument("--zero_act_until", type=int, default=0, help="Zero actions until this timestep.")
+parser.add_argument("--max_steps", type=int, default=0, help="Stop after this many simulation steps; zero runs forever.")
+parser.add_argument(
+    "--gait_log_interval",
+    type=int,
+    default=0,
+    help="Print compact foot-contact and base vertical-motion diagnostics at this step interval.",
+)
 parser.add_argument(
     "--no_terminate", action="store_true", default=False, help="Do not remove termination conditions in simulation."
 )
@@ -53,16 +60,19 @@ simulation_app = app_launcher.app
 
 """Rest everything follows."""
 
-import gymnasium as gym
-import numpy as np
 import os
 import time
+
+import carb
+import gymnasium as gym
+import numpy as np
+import omni.appwindow
 import torch
 
 from instinct_rl.runners import OnPolicyRunner
 
-import isaaclab.utils.math as math_utils
 from isaaclab.envs import DirectMARLEnv, multi_agent_to_single_agent
+import isaaclab.utils.math as math_utils
 from isaaclab.utils.dict import print_dict
 from isaaclab.utils.io import load_yaml
 from isaaclab_tasks.utils import get_checkpoint_path, parse_env_cfg
@@ -84,6 +94,49 @@ if args_cli.debug:
     debugpy.listen(ip_address)
     debugpy.wait_for_client()
     debugpy.breakpoint()
+
+
+def subscribe_camera_zoom(env):
+    """Keep mouse-wheel zoom when the viewport camera is tracking an asset."""
+    camera_controller = env.unwrapped.viewport_camera_controller
+    if camera_controller is None or camera_controller.cfg.origin_type not in ("asset_root", "asset_body"):
+        return None
+
+    input_interface = carb.input.acquire_input_interface()
+    mouse = omni.appwindow.get_default_app_window().get_mouse()
+
+    def on_input_event(input_event):
+        if input_event.deviceType != carb.input.DeviceType.MOUSE:
+            return True
+
+        event = input_event.event
+        if event.type != carb.input.MouseEventType.SCROLL or event.scrollDelta.y == 0:
+            return True
+
+        lookat = camera_controller.default_cam_lookat
+        eye_offset = camera_controller.default_cam_eye - lookat
+        distance = np.linalg.norm(eye_offset)
+        if distance > 1e-6:
+            # Positive wheel delta zooms in. Clamp the distance to avoid crossing the target
+            # or moving so far away that the tracked asset disappears.
+            new_distance = np.clip(distance * np.exp(-0.12 * event.scrollDelta.y), 0.25, 50.0)
+            camera_controller.update_view_location(eye=lookat + eye_offset * (new_distance / distance))
+        return True
+
+    # Subscribe first: the viewport may consume wheel events before legacy mouse
+    # subscribers get a chance to observe them.
+    subscription = input_interface.subscribe_to_input_events(
+        on_input_event, device=mouse, order=carb.input.SUBSCRIPTION_ORDER_FIRST
+    )
+    print("[INFO]: Mouse-wheel zoom enabled for the tracked viewport camera.")
+    return input_interface, subscription
+
+
+def unsubscribe_camera_zoom(camera_zoom_subscription):
+    """Release the mouse subscription before closing the environment."""
+    if camera_zoom_subscription is not None:
+        input_interface, subscription = camera_zoom_subscription
+        input_interface.unsubscribe_to_input_events(subscription)
 
 
 def main():
@@ -126,6 +179,7 @@ def main():
 
     # create isaac environment
     env = gym.make(args_cli.task, cfg=env_cfg, render_mode="rgb_array" if args_cli.video else None)
+    camera_zoom_subscription = subscribe_camera_zoom(env)
     # wrap for video recording
     if args_cli.video:
         video_kwargs = {
@@ -181,6 +235,22 @@ def main():
     # reset environment
     obs, _ = env.get_observations()
     timestep = 0
+    gait_log = None
+    if args_cli.gait_log_interval > 0:
+        robot = env.unwrapped.scene["robot"]
+        contact_sensor = env.unwrapped.scene.sensors["contact_forces"]
+        foot_ids, foot_names = contact_sensor.find_bodies(".*_foot_link")
+        gait_log = {
+            "robot": robot,
+            "sensor": contact_sensor,
+            "foot_ids": foot_ids,
+            "foot_names": foot_names,
+            "height": [],
+            "vel_z": [],
+            "flight": [],
+            "contact_count": [],
+            "peak_force": [],
+        }
     # simulate environment
     while simulation_app.is_running():
         # run everything in inference mode
@@ -192,6 +262,39 @@ def main():
             # env stepping
             obs, rewards, dones, infos = env.step(actions)
         timestep += 1
+
+        if gait_log is not None:
+            robot = gait_log["robot"]
+            sensor = gait_log["sensor"]
+            foot_ids = gait_log["foot_ids"]
+            forces = torch.linalg.norm(sensor.data.net_forces_w[0, foot_ids], dim=-1)
+            contacts = forces > 1.0
+            gait_log["height"].append(float(robot.data.root_pos_w[0, 2]))
+            gait_log["vel_z"].append(float(robot.data.root_com_lin_vel_b[0, 2]))
+            gait_log["flight"].append(float(torch.sum(contacts) == 0))
+            gait_log["contact_count"].append(float(torch.sum(contacts)))
+            gait_log["peak_force"].append(float(torch.max(forces)))
+            if timestep % args_cli.gait_log_interval == 0:
+                command = env.unwrapped.command_manager.get_command("base_velocity")[0]
+                air_times = sensor.data.current_air_time[0, foot_ids]
+                contact_bits = " ".join(
+                    f"{name.split('_')[0]}:{int(contact)}"
+                    for name, contact in zip(gait_log["foot_names"], contacts.tolist())
+                )
+                print(
+                    f"[GAIT step={timestep:05d}] cmd=({command[0]:+.2f},{command[1]:+.2f},{command[2]:+.2f}) "
+                    f"contact=[{contact_bits}] air={air_times.tolist()} "
+                    f"height(mean/range)={np.mean(gait_log['height']):.3f}/"
+                    f"{np.ptp(gait_log['height']):.3f}m "
+                    f"vel_z(rms/max)={np.sqrt(np.mean(np.square(gait_log['vel_z']))):.3f}/"
+                    f"{np.max(np.abs(gait_log['vel_z'])):.3f}m/s "
+                    f"flight={np.mean(gait_log['flight']):.1%} "
+                    f"contacts_mean={np.mean(gait_log['contact_count']):.2f} "
+                    f"peak_force={np.max(gait_log['peak_force']):.1f}N",
+                    flush=True,
+                )
+                for key in ("height", "vel_z", "flight", "contact_count", "peak_force"):
+                    gait_log[key].clear()
 
         # override reward terms if auxiliary reward is enabled
         if args_cli.aux_reward:
@@ -206,8 +309,11 @@ def main():
             # Exit the play loop after recording one video
             if timestep == args_cli.video_length:
                 break
+        if args_cli.max_steps > 0 and timestep >= args_cli.max_steps:
+            break
 
     # close the simulator
+    unsubscribe_camera_zoom(camera_zoom_subscription)
     env.close()
 
     if args_cli.video:
