@@ -63,10 +63,8 @@ simulation_app = app_launcher.app
 import os
 import time
 
-import carb
 import gymnasium as gym
 import numpy as np
-import omni.appwindow
 import torch
 
 from instinct_rl.runners import OnPolicyRunner
@@ -94,49 +92,6 @@ if args_cli.debug:
     debugpy.listen(ip_address)
     debugpy.wait_for_client()
     debugpy.breakpoint()
-
-
-def subscribe_camera_zoom(env):
-    """Keep mouse-wheel zoom when the viewport camera is tracking an asset."""
-    camera_controller = env.unwrapped.viewport_camera_controller
-    if camera_controller is None or camera_controller.cfg.origin_type not in ("asset_root", "asset_body"):
-        return None
-
-    input_interface = carb.input.acquire_input_interface()
-    mouse = omni.appwindow.get_default_app_window().get_mouse()
-
-    def on_input_event(input_event):
-        if input_event.deviceType != carb.input.DeviceType.MOUSE:
-            return True
-
-        event = input_event.event
-        if event.type != carb.input.MouseEventType.SCROLL or event.scrollDelta.y == 0:
-            return True
-
-        lookat = camera_controller.default_cam_lookat
-        eye_offset = camera_controller.default_cam_eye - lookat
-        distance = np.linalg.norm(eye_offset)
-        if distance > 1e-6:
-            # Positive wheel delta zooms in. Clamp the distance to avoid crossing the target
-            # or moving so far away that the tracked asset disappears.
-            new_distance = np.clip(distance * np.exp(-0.12 * event.scrollDelta.y), 0.25, 50.0)
-            camera_controller.update_view_location(eye=lookat + eye_offset * (new_distance / distance))
-        return True
-
-    # Subscribe first: the viewport may consume wheel events before legacy mouse
-    # subscribers get a chance to observe them.
-    subscription = input_interface.subscribe_to_input_events(
-        on_input_event, device=mouse, order=carb.input.SUBSCRIPTION_ORDER_FIRST
-    )
-    print("[INFO]: Mouse-wheel zoom enabled for the tracked viewport camera.")
-    return input_interface, subscription
-
-
-def unsubscribe_camera_zoom(camera_zoom_subscription):
-    """Release the mouse subscription before closing the environment."""
-    if camera_zoom_subscription is not None:
-        input_interface, subscription = camera_zoom_subscription
-        input_interface.unsubscribe_to_input_events(subscription)
 
 
 def main():
@@ -177,9 +132,16 @@ def main():
     else:
         agent_cfg_dict = agent_cfg.to_dict()
 
+    # Match robot_lab's standard play behavior: use a free world-space camera.
+    # Asset tracking rewrites the camera pose every render frame, which causes
+    # native viewport orbit and zoom interactions to immediately reset.
+    if isinstance(env_cfg, dict):
+        env_cfg.setdefault("viewer", {})["origin_type"] = "world"
+    else:
+        env_cfg.viewer.origin_type = "world"
+
     # create isaac environment
     env = gym.make(args_cli.task, cfg=env_cfg, render_mode="rgb_array" if args_cli.video else None)
-    camera_zoom_subscription = subscribe_camera_zoom(env)
     # wrap for video recording
     if args_cli.video:
         video_kwargs = {
@@ -313,7 +275,6 @@ def main():
             break
 
     # close the simulator
-    unsubscribe_camera_zoom(camera_zoom_subscription)
     env.close()
 
     if args_cli.video:

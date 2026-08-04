@@ -1,0 +1,1 @@
+from .instinct_rl_ppo_cfg import T5ParkourPPORunnerCfg as T5ParkourPPORunnerCfg

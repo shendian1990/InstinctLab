@@ -1,0 +1,180 @@
+import copy
+import math
+
+from isaaclab.envs import ViewerCfg
+from isaaclab.managers import EventTermCfg as EventTerm
+from isaaclab.managers import RewardTermCfg as RewTerm
+from isaaclab.managers import SceneEntityCfg
+from isaaclab.utils import configclass
+
+import instinctlab.envs.mdp as instinct_mdp
+import instinctlab.tasks.parkour.mdp as mdp
+from instinctlab.assets.resources.t5.t5 import T5_ACTION_SCALE, T5_CFG
+from instinctlab.managers import MultiRewardCfg
+from instinctlab.sensors import (
+    Grid3dPointsGeneratorCfg,
+    NoisyGroupedRayCasterCameraCfg,
+    VolumePointsCfg,
+)
+from instinctlab.tasks.locomotion.config.t5.flat_env_cfg import (
+    T5FlatEventsCfg,
+    T5FlatRewardsCfg,
+)
+from instinctlab.tasks.parkour.config.parkour_env_cfg import (
+    ROUGH_TERRAINS_CFG,
+    ObservationsCfg,
+    ParkourEnvCfg,
+    TerminationsCfg,
+)
+
+
+ROUGH_TERRAINS_CFG_PLAY = copy.deepcopy(ROUGH_TERRAINS_CFG)
+for sub_terrain_cfg in ROUGH_TERRAINS_CFG_PLAY.sub_terrains.values():
+    sub_terrain_cfg.wall_prob = [0.0, 0.0, 0.0, 0.0]
+
+
+@configclass
+class T5ActionsCfg:
+    joint_pos = mdp.JointPositionActionCfg(
+        asset_name="robot",
+        joint_names=[".*"],
+        scale=T5_ACTION_SCALE,
+        use_default_offset=True,
+    )
+
+
+@configclass
+class T5ObservationsCfg:
+    """Parkour observations."""
+
+    policy: ObservationsCfg.PolicyCfg = ObservationsCfg.PolicyCfg()
+    critic: ObservationsCfg.CriticCfg = ObservationsCfg.CriticCfg()
+
+
+@configclass
+class T5ParkourRewards(T5FlatRewardsCfg):
+    """T5 locomotion regularization augmented with Parkour task rewards."""
+
+    # Absolute base height is not meaningful when climbing terrain.
+    base_height_l2 = None
+    heading_error = RewTerm(
+        func=mdp.heading_error, weight=-1.0, params={"command_name": "base_velocity"}
+    )
+    dont_wait = RewTerm(
+        func=mdp.dont_wait, weight=-0.5, params={"command_name": "base_velocity"}
+    )
+    is_alive = RewTerm(func=mdp.is_alive, weight=3.0)
+    volume_points_penetration = RewTerm(
+        func=mdp.volume_points_penetration,
+        weight=-4.0,
+        params={"sensor_cfg": SceneEntityCfg("leg_volume_points")},
+    )
+
+
+@configclass
+class T5RewardsCfg(MultiRewardCfg):
+    rewards: T5ParkourRewards = T5ParkourRewards()
+
+
+@configclass
+class T5EventsCfg(T5FlatEventsCfg):
+    """T5 domain randomization plus Parkour virtual-obstacle registration."""
+
+    register_virtual_obstacles = EventTerm(
+        func=instinct_mdp.register_virtual_obstacle_to_sensor,
+        mode="startup",
+        params={"sensor_cfgs": SceneEntityCfg("leg_volume_points")},
+    )
+
+    reset_base = EventTerm(
+        func=mdp.reset_root_state_uniform,
+        mode="reset",
+        params={
+            "pose_range": {"x": (-0.1, 0.1), "y": (-0.1, 0.1), "yaw": (-0.1, 0.1)},
+            "velocity_range": {
+                "x": (-0.2, 0.2),
+                "y": (-0.2, 0.2),
+                "z": (-0.2, 0.2),
+                "roll": (-0.2, 0.2),
+                "pitch": (-0.2, 0.2),
+                "yaw": (-0.2, 0.2),
+            },
+        },
+    )
+
+
+@configclass
+class T5TerminationsCfg(TerminationsCfg):
+    pass
+
+
+@configclass
+class T5ParkourEnvCfg(ParkourEnvCfg):
+    actions: T5ActionsCfg = T5ActionsCfg()
+    observations: T5ObservationsCfg = T5ObservationsCfg()
+    rewards: T5RewardsCfg = T5RewardsCfg()
+    events: T5EventsCfg = T5EventsCfg()
+    terminations: T5TerminationsCfg = T5TerminationsCfg()
+
+    def __post_init__(self):
+        super().__post_init__()
+        self.scene.terrain.terrain_generator = ROUGH_TERRAINS_CFG
+        self.scene.robot = T5_CFG.replace(prim_path="{ENV_REGEX_NS}/Robot")
+        self.scene.motion_reference = None
+
+        # Replace G1 biped sensors with T5 quadruped sensors. The volume grid
+        # follows the calf collision box (center=(0.02, 0.0, -0.18),
+        # size=(0.045, 0.045, 0.25)) in each calf link's local frame.
+        self.scene.left_height_scanner = None
+        self.scene.right_height_scanner = None
+        self.scene.leg_volume_points = VolumePointsCfg(
+            prim_path="{ENV_REGEX_NS}/Robot/.*_calf_link",
+            points_generator=Grid3dPointsGeneratorCfg(
+                x_min=0.0,
+                x_max=0.04,
+                x_num=3,
+                y_min=-0.02,
+                y_max=0.02,
+                y_num=3,
+                z_min=-0.30,
+                z_max=-0.06,
+                z_num=5,
+            ),
+            debug_vis=False,
+        )
+        self.scene.camera.prim_path = "{ENV_REGEX_NS}/Robot/torso_link"
+        # Keep self-collision meshes out of the ray caster. The physical mount
+        # is also placed ahead of the torso so the cropped lower-half FOV does
+        # not contain the front hip, thigh, or calf links in nominal motion.
+        self.scene.camera.mesh_prim_paths = ["/World/ground"]
+        self.scene.camera.offset = NoisyGroupedRayCasterCameraCfg.OffsetCfg(
+            pos=(0.34, 0.0, 0.12),
+            rot=(math.cos(math.radians(11.5)), 0.0, math.sin(math.radians(11.5)), 0.0),
+            convention="world",
+        )
+        self.terminations.root_height.params["minimum_height"] = 0.2
+
+
+@configclass
+class T5ParkourEnvCfg_PLAY(T5ParkourEnvCfg):
+    def __post_init__(self):
+        super().__post_init__()
+        self.scene.terrain.terrain_generator = ROUGH_TERRAINS_CFG_PLAY
+        self.scene.num_envs = 10
+        self.scene.env_spacing = 2.5
+        self.episode_length_s = 10.0
+        self.viewer = ViewerCfg(
+            eye=[3.0, 2.0, 1.2],
+            lookat=[0.0, 0.0, 0.3],
+            origin_type="asset_root",
+            asset_name="robot",
+        )
+        if self.scene.terrain.terrain_generator is not None:
+            self.scene.terrain.terrain_generator.num_rows = 4
+            self.scene.terrain.terrain_generator.num_cols = 10
+        self.commands.base_velocity.debug_vis = True
+        self.scene.leg_volume_points.debug_vis = True
+        self.observations.policy.enable_corruption = False
+        self.events.physics_material = None
+        self.events.base_external_force_torque = None
+        self.events.push_robot = None

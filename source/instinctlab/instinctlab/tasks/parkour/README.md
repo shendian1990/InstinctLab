@@ -25,6 +25,17 @@ python source/instinctlab/instinctlab/tasks/parkour/scripts/play.py --task=Insti
 python source/instinctlab/instinctlab/tasks/parkour/scripts/play.py --task=Instinct-Parkour-Target-Amp-G1-v0 --load_run=<run_name> --exportonnx --useonnx
 ```
 
+### T5 Parkour
+
+T5 uses the same Parkour terrain and command curriculum with T5-specific rewards,
+domain randomization, action scales, foot sensors, and a standard PPO runner (no
+G1 AMASS/AMP motion dataset is required).
+
+```bash
+python scripts/instinct_rl/train.py --headless --task=Instinct-Parkour-T5-v0
+python source/instinctlab/instinctlab/tasks/parkour/scripts/play.py --task=Instinct-Parkour-T5-Play-v0 --load_run=<run_name>
+```
+
 ## Common Options
 
 - `--num_envs`: Number of parallel environments (default varies by task)
