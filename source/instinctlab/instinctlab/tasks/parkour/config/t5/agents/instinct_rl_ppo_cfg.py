@@ -59,6 +59,7 @@ class T5ParkourPPORunnerCfg(InstinctRlOnPolicyRunnerCfg):
     num_steps_per_env = 24
     max_iterations = 30000
     save_interval = 500
+    log_interval = 10
     experiment_name = "t5_parkour"
     resume = False
     load_run = ""

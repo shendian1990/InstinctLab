@@ -10,7 +10,6 @@ from isaaclab.utils import configclass
 import instinctlab.envs.mdp as instinct_mdp
 import instinctlab.tasks.locomotion.mdp as locomotion_mdp
 from instinctlab.assets.resources.t5.t5 import T5_ACTION_SCALE, T5_CFG
-from instinctlab.managers import MultiRewardCfg
 from instinctlab.sensors import (
     Grid3dPointsGeneratorCfg,
     NoisyGroupedRayCasterCameraCfg,
@@ -119,11 +118,6 @@ class T5ParkourRewards(T5FlatRewardsCfg):
 
 
 @configclass
-class T5RewardsCfg(MultiRewardCfg):
-    rewards: T5ParkourRewards = T5ParkourRewards()
-
-
-@configclass
 class T5EventsCfg(T5FlatEventsCfg):
     """T5 domain randomization plus Parkour virtual-obstacle registration."""
 
@@ -160,7 +154,7 @@ class T5ParkourEnvCfg(ParkourEnvCfg):
     scene: T5ParkourSceneCfg = T5ParkourSceneCfg(num_envs=4096, env_spacing=2.5)
     actions: T5ActionsCfg = T5ActionsCfg()
     observations: T5ObservationsCfg = T5ObservationsCfg()
-    rewards: T5RewardsCfg = T5RewardsCfg()
+    rewards: T5ParkourRewards = T5ParkourRewards()
     events: T5EventsCfg = T5EventsCfg()
     terminations: T5TerminationsCfg = T5TerminationsCfg()
 
