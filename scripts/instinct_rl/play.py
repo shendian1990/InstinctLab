@@ -202,16 +202,21 @@ def main():
         robot = env.unwrapped.scene["robot"]
         contact_sensor = env.unwrapped.scene.sensors["contact_forces"]
         foot_ids, foot_names = contact_sensor.find_bodies(".*_foot_link")
+        robot_foot_ids, robot_foot_names = robot.find_bodies(".*_foot_link")
+        assert foot_names == robot_foot_names, (foot_names, robot_foot_names)
         gait_log = {
             "robot": robot,
             "sensor": contact_sensor,
             "foot_ids": foot_ids,
             "foot_names": foot_names,
+            "robot_foot_ids": robot_foot_ids,
             "height": [],
             "vel_z": [],
             "flight": [],
             "contact_count": [],
             "peak_force": [],
+            "foot_height": [],
+            "foot_contact": [],
         }
     # simulate environment
     while simulation_app.is_running():
@@ -229,6 +234,7 @@ def main():
             robot = gait_log["robot"]
             sensor = gait_log["sensor"]
             foot_ids = gait_log["foot_ids"]
+            robot_foot_ids = gait_log["robot_foot_ids"]
             forces = torch.linalg.norm(sensor.data.net_forces_w[0, foot_ids], dim=-1)
             contacts = forces > 1.0
             gait_log["height"].append(float(robot.data.root_pos_w[0, 2]))
@@ -236,9 +242,24 @@ def main():
             gait_log["flight"].append(float(torch.sum(contacts) == 0))
             gait_log["contact_count"].append(float(torch.sum(contacts)))
             gait_log["peak_force"].append(float(torch.max(forces)))
+            gait_log["foot_height"].append(
+                robot.data.body_pos_w[0, robot_foot_ids, 2].cpu().numpy()
+            )
+            gait_log["foot_contact"].append(contacts.cpu().numpy())
             if timestep % args_cli.gait_log_interval == 0:
                 command = env.unwrapped.command_manager.get_command("base_velocity")[0]
                 air_times = sensor.data.current_air_time[0, foot_ids]
+                foot_height = np.asarray(gait_log["foot_height"])
+                foot_contact = np.asarray(gait_log["foot_contact"], dtype=bool)
+                contact_height = np.asarray(
+                    [
+                        np.median(foot_height[:, index][foot_contact[:, index]])
+                        if np.any(foot_contact[:, index])
+                        else np.min(foot_height[:, index])
+                        for index in range(foot_height.shape[1])
+                    ]
+                )
+                swing_clearance = np.max(foot_height - contact_height[None, :], axis=0)
                 contact_bits = " ".join(
                     f"{name.split('_')[0]}:{int(contact)}"
                     for name, contact in zip(gait_log["foot_names"], contacts.tolist())
@@ -252,10 +273,21 @@ def main():
                     f"{np.max(np.abs(gait_log['vel_z'])):.3f}m/s "
                     f"flight={np.mean(gait_log['flight']):.1%} "
                     f"contacts_mean={np.mean(gait_log['contact_count']):.2f} "
-                    f"peak_force={np.max(gait_log['peak_force']):.1f}N",
+                    f"peak_force={np.max(gait_log['peak_force']):.1f}N "
+                    f"foot_z_range={np.min(foot_height, axis=0).round(3).tolist()}.."
+                    f"{np.max(foot_height, axis=0).round(3).tolist()}m "
+                    f"swing_clearance={swing_clearance.round(3).tolist()}m",
                     flush=True,
                 )
-                for key in ("height", "vel_z", "flight", "contact_count", "peak_force"):
+                for key in (
+                    "height",
+                    "vel_z",
+                    "flight",
+                    "contact_count",
+                    "peak_force",
+                    "foot_height",
+                    "foot_contact",
+                ):
                     gait_log[key].clear()
 
         # override reward terms if auxiliary reward is enabled

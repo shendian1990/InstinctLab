@@ -8,7 +8,7 @@ from isaaclab.managers import SceneEntityCfg
 from isaaclab.utils import configclass
 
 import instinctlab.envs.mdp as instinct_mdp
-import instinctlab.tasks.parkour.mdp as mdp
+import instinctlab.tasks.locomotion.mdp as locomotion_mdp
 from instinctlab.assets.resources.t5.t5 import T5_ACTION_SCALE, T5_CFG
 from instinctlab.managers import MultiRewardCfg
 from instinctlab.sensors import (
@@ -17,20 +17,34 @@ from instinctlab.sensors import (
     VolumePointsCfg,
 )
 from instinctlab.tasks.locomotion.config.t5.flat_env_cfg import (
+    T5_FOOT_COLLISION_OFFSET,
+    T5_FOOT_COLLISION_RADIUS,
+    T5_FOOT_HEIGHT_SENSOR_NAMES,
+    T5_FOOT_NAMES,
     T5FlatEventsCfg,
     T5FlatRewardsCfg,
+    t5_foot_height_scanner,
 )
+from instinctlab.tasks.parkour import mdp
 from instinctlab.tasks.parkour.config.parkour_env_cfg import (
     ROUGH_TERRAINS_CFG,
     ObservationsCfg,
     ParkourEnvCfg,
+    SceneCfg,
     TerminationsCfg,
 )
-
 
 ROUGH_TERRAINS_CFG_PLAY = copy.deepcopy(ROUGH_TERRAINS_CFG)
 for sub_terrain_cfg in ROUGH_TERRAINS_CFG_PLAY.sub_terrains.values():
     sub_terrain_cfg.wall_prob = [0.0, 0.0, 0.0, 0.0]
+
+
+@configclass
+class T5ParkourSceneCfg(SceneCfg):
+    fl_foot_height_scanner = t5_foot_height_scanner("FL_foot_link")
+    fr_foot_height_scanner = t5_foot_height_scanner("FR_foot_link")
+    rl_foot_height_scanner = t5_foot_height_scanner("RL_foot_link")
+    rr_foot_height_scanner = t5_foot_height_scanner("RR_foot_link")
 
 
 @configclass
@@ -68,6 +82,39 @@ class T5ParkourRewards(T5FlatRewardsCfg):
         func=mdp.volume_points_penetration,
         weight=-4.0,
         params={"sensor_cfg": SceneEntityCfg("leg_volume_points")},
+    )
+
+    feet_clearance = RewTerm(
+        func=locomotion_mdp.FeetClearance,
+        weight=-0.5,
+        params={
+            "command_name": "base_velocity",
+            "asset_cfg": SceneEntityCfg("robot", body_names=list(T5_FOOT_NAMES), preserve_order=True),
+            "sensor_cfg": SceneEntityCfg(
+                "contact_forces", body_names=list(T5_FOOT_NAMES), preserve_order=True
+            ),
+            "height_sensor_names": list(T5_FOOT_HEIGHT_SENSOR_NAMES),
+            "foot_collision_offset": T5_FOOT_COLLISION_OFFSET,
+            "foot_collision_radius": T5_FOOT_COLLISION_RADIUS,
+            "target_clearance": 0.1,
+            "command_threshold": 0.05,
+        },
+    )
+    feet_swing_height = RewTerm(
+        func=locomotion_mdp.FeetSwingHeight,
+        weight=-0.15,
+        params={
+            "command_name": "base_velocity",
+            "asset_cfg": SceneEntityCfg("robot", body_names=list(T5_FOOT_NAMES), preserve_order=True),
+            "sensor_cfg": SceneEntityCfg(
+                "contact_forces", body_names=list(T5_FOOT_NAMES), preserve_order=True
+            ),
+            "height_sensor_names": list(T5_FOOT_HEIGHT_SENSOR_NAMES),
+            "foot_collision_offset": T5_FOOT_COLLISION_OFFSET,
+            "foot_collision_radius": T5_FOOT_COLLISION_RADIUS,
+            "target_clearance": 0.1,
+            "command_threshold": 0.05,
+        },
     )
 
 
@@ -110,6 +157,7 @@ class T5TerminationsCfg(TerminationsCfg):
 
 @configclass
 class T5ParkourEnvCfg(ParkourEnvCfg):
+    scene: T5ParkourSceneCfg = T5ParkourSceneCfg(num_envs=4096, env_spacing=2.5)
     actions: T5ActionsCfg = T5ActionsCfg()
     observations: T5ObservationsCfg = T5ObservationsCfg()
     rewards: T5RewardsCfg = T5RewardsCfg()

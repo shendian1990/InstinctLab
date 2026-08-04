@@ -10,7 +10,7 @@ from isaaclab.managers import RewardTermCfg as RewTerm
 from isaaclab.managers import SceneEntityCfg
 from isaaclab.managers import TerminationTermCfg as DoneTerm
 from isaaclab.scene import InteractiveSceneCfg
-from isaaclab.sensors import ContactSensorCfg
+from isaaclab.sensors import ContactSensorCfg, RayCasterCfg, patterns
 from isaaclab.terrains import TerrainImporterCfg
 from isaaclab.utils import configclass
 from isaaclab.utils.assets import ISAAC_NUCLEUS_DIR
@@ -23,6 +23,29 @@ from instinctlab.assets.resources.t5.t5 import (
     T5_CFG,
     T5_NOMINAL_BASE_HEIGHT,
 )
+
+T5_FOOT_NAMES = ("FL_foot_link", "FR_foot_link", "RL_foot_link", "RR_foot_link")
+T5_FOOT_HEIGHT_SENSOR_NAMES = (
+    "fl_foot_height_scanner",
+    "fr_foot_height_scanner",
+    "rl_foot_height_scanner",
+    "rr_foot_height_scanner",
+)
+T5_FOOT_COLLISION_OFFSET = (0.008, 0.0, 0.003)
+T5_FOOT_COLLISION_RADIUS = 0.026
+
+
+def t5_foot_height_scanner(foot_name: str) -> RayCasterCfg:
+    """Create a conservative local terrain-height scanner for one T5 foot."""
+    return RayCasterCfg(
+        prim_path=f"{{ENV_REGEX_NS}}/Robot/{foot_name}",
+        offset=RayCasterCfg.OffsetCfg(pos=(0.008, 0.0, 2.0)),
+        ray_alignment="yaw",
+        pattern_cfg=patterns.GridPatternCfg(resolution=0.04, size=[0.04, 0.04]),
+        debug_vis=False,
+        mesh_prim_paths=["/World/ground"],
+        update_period=0.02,
+    )
 
 # ============================================================================
 # Scene Configuration
@@ -45,6 +68,10 @@ class T5FlatSceneCfg(InteractiveSceneCfg):
     )
     robot = T5_CFG.replace(prim_path="{ENV_REGEX_NS}/Robot")
     contact_forces = ContactSensorCfg(prim_path="{ENV_REGEX_NS}/Robot/.*", history_length=3, track_air_time=True)
+    fl_foot_height_scanner = t5_foot_height_scanner("FL_foot_link")
+    fr_foot_height_scanner = t5_foot_height_scanner("FR_foot_link")
+    rl_foot_height_scanner = t5_foot_height_scanner("RL_foot_link")
+    rr_foot_height_scanner = t5_foot_height_scanner("RR_foot_link")
     sky_light = AssetBaseCfg(
         prim_path="/World/skyLight",
         spawn=sim_utils.DomeLightCfg(
@@ -73,15 +100,17 @@ class T5FlatActionsCfg:
 
 @configclass
 class T5FlatCommandsCfg:
-    base_velocity = mdp.UniformVelocityCommandCfg(
+    base_velocity = locomotion_mdp.SlowUniformVelocityCommandCfg(
         asset_name="robot",
         resampling_time_range=(10.0, 10.0),
         rel_standing_envs=0.2,
+        rel_slow_envs=0.15,
+        slow_lin_vel_range=(0.1, 0.35),
         rel_heading_envs=0.5,
         heading_command=True,
         heading_control_stiffness=0.5,
         debug_vis=True,
-        ranges=mdp.UniformVelocityCommandCfg.Ranges(
+        ranges=locomotion_mdp.SlowUniformVelocityCommandCfg.Ranges(
             lin_vel_x=(-1.0, 1.0), lin_vel_y=(-1.0, 1.0), ang_vel_z=(-1.5, 1.5), heading=(-math.pi, math.pi)
         ),
     )
@@ -168,9 +197,9 @@ class T5FlatRewardsCfg:
         weight=-1.0e-7,
         params={"asset_cfg": SceneEntityCfg("robot", joint_names=".*")},
     )
-    joint_deviation_hip_l1 = RewTerm(
-        func=mdp.joint_deviation_l1,
-        weight=-0.2,
+    hip_pos_deviation = RewTerm(
+        func=locomotion_mdp.hip_pos_deviation,
+        weight=-0.15,
         params={"asset_cfg": SceneEntityCfg("robot", joint_names=[".*_hip_joint"])},
     )
     joint_pos_limits = RewTerm(
@@ -268,11 +297,13 @@ class T5FlatRewardsCfg:
     # Foot rewards.
     feet_air_time = RewTerm(
         func=locomotion_mdp.feet_air_time,
-        weight=0.25,
+        weight=0.2,
         params={
             "command_name": "base_velocity",
             "sensor_cfg": SceneEntityCfg("contact_forces", body_names=".*_foot_link"),
-            "threshold": 0.5,
+            "threshold_min": 0.05,
+            "threshold_max": 0.5,
+            "command_threshold": 0.05,
         },
     )
     feet_contact_without_cmd = RewTerm(
@@ -285,7 +316,7 @@ class T5FlatRewardsCfg:
     )
     feet_gait = RewTerm(
         func=locomotion_mdp.GaitReward,
-        weight=0.5,
+        weight=0.05,
         params={
             "std": math.sqrt(0.5),
             "command_name": "base_velocity",
@@ -302,32 +333,60 @@ class T5FlatRewardsCfg:
     )
     soft_landing = RewTerm(
         func=locomotion_mdp.soft_landing,
-        weight=-0.003,
+        weight=-0.002,
         params={
             "command_name": "base_velocity",
             "sensor_cfg": SceneEntityCfg("contact_forces", body_names=".*_foot_link"),
             "command_threshold": 0.05,
         },
     )
-    feet_slide = RewTerm(
-        func=locomotion_mdp.feet_slide,
-        weight=-0.05,
+    foot_slip = RewTerm(
+        func=locomotion_mdp.feet_slip,
+        weight=-0.1,
         params={
             "sensor_cfg": SceneEntityCfg("contact_forces", body_names=".*_foot_link"),
             "asset_cfg": SceneEntityCfg("robot", body_names=".*_foot_link"),
+            "command_name": "base_velocity",
+            "command_threshold": 0.05,
         },
     )
-    feet_height_body = RewTerm(
-        func=locomotion_mdp.feet_height_body,
-        weight=-5.0,
+    feet_clearance = RewTerm(
+        func=locomotion_mdp.FeetClearance,
+        weight=-0.5,
         params={
             "command_name": "base_velocity",
-            "asset_cfg": SceneEntityCfg("robot", body_names=".*_foot_link"),
-            "target_height": -0.5,
-            "tanh_mult": 2.0,
+            "asset_cfg": SceneEntityCfg("robot", body_names=list(T5_FOOT_NAMES), preserve_order=True),
+            "sensor_cfg": SceneEntityCfg(
+                "contact_forces", body_names=list(T5_FOOT_NAMES), preserve_order=True
+            ),
+            "height_sensor_names": list(T5_FOOT_HEIGHT_SENSOR_NAMES),
+            "foot_collision_offset": T5_FOOT_COLLISION_OFFSET,
+            "foot_collision_radius": T5_FOOT_COLLISION_RADIUS,
+            "target_clearance": 0.1,
+            "command_threshold": 0.05,
         },
     )
-    upward = RewTerm(func=locomotion_mdp.upward, weight=1.0)
+    feet_swing_height = RewTerm(
+        func=locomotion_mdp.FeetSwingHeight,
+        weight=-0.15,
+        params={
+            "command_name": "base_velocity",
+            "asset_cfg": SceneEntityCfg("robot", body_names=list(T5_FOOT_NAMES), preserve_order=True),
+            "sensor_cfg": SceneEntityCfg(
+                "contact_forces", body_names=list(T5_FOOT_NAMES), preserve_order=True
+            ),
+            "height_sensor_names": list(T5_FOOT_HEIGHT_SENSOR_NAMES),
+            "foot_collision_offset": T5_FOOT_COLLISION_OFFSET,
+            "foot_collision_radius": T5_FOOT_COLLISION_RADIUS,
+            "target_clearance": 0.1,
+            "command_threshold": 0.05,
+        },
+    )
+    upright = RewTerm(
+        func=locomotion_mdp.upright,
+        weight=1.0,
+        params={"std": math.sqrt(0.1), "asset_cfg": SceneEntityCfg("robot")},
+    )
 
 
 # ============================================================================
