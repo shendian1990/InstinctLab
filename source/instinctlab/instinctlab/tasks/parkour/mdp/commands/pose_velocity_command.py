@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-import numpy as np
-import torch
 from collections.abc import Sequence
 from typing import TYPE_CHECKING
 
 import isaaclab.utils.math as math_utils
+import numpy as np
+import torch
 from isaaclab.assets import Articulation
 from isaaclab.managers import CommandTerm
 from isaaclab.markers import VisualizationMarkers
@@ -54,6 +54,17 @@ class PoseVelocityCommand(CommandTerm):
         self.metrics["error_vel_yaw"] = torch.zeros(self.num_envs, device=self.device)
         self.metrics["tracking_exp_vel_xy"] = torch.zeros(self.num_envs, device=self.device)
         self.metrics["tracking_exp_vel_yaw"] = torch.zeros(self.num_envs, device=self.device)
+        # Episode-level terrain curriculum statistics. CommandTerm.reset() logs and
+        # clears these only after the curriculum manager has consumed them.
+        self.metrics["goal_attempts"] = torch.zeros(self.num_envs, device=self.device)
+        self.metrics["goal_successes"] = torch.zeros(self.num_envs, device=self.device)
+        self.metrics["best_goal_progress"] = torch.zeros(self.num_envs, device=self.device)
+        self.metrics["max_move_distance"] = torch.zeros(self.num_envs, device=self.device)
+        self.metrics["commanded_distance_xy"] = torch.zeros(self.num_envs, device=self.device)
+
+        self._goal_initial_distance = torch.zeros(self.num_envs, device=self.device)
+        self._goal_active = torch.zeros(self.num_envs, dtype=torch.bool, device=self.device)
+        self._goal_reached = torch.zeros(self.num_envs, dtype=torch.bool, device=self.device)
 
         # obtain the terrain asset
         self.terrain: TerrainImporter = env.scene["terrain"]
@@ -128,6 +139,15 @@ class PoseVelocityCommand(CommandTerm):
         msg += f"\tCommand dimension: {tuple(self.command.shape[1:])}\n"
         msg += f"\tResampling time range: {self.cfg.resampling_time_range}"
         return msg
+
+    def reset(self, env_ids: Sequence[int] | None = None) -> dict[str, float]:
+        """Reset per-target state before sampling the first target of a new episode."""
+        if env_ids is None:
+            env_ids = torch.arange(self.num_envs, device=self.device)
+        self._goal_initial_distance[env_ids] = 0.0
+        self._goal_active[env_ids] = False
+        self._goal_reached[env_ids] = False
+        return super().reset(env_ids)
 
     """
     Properties
@@ -224,10 +244,36 @@ class PoseVelocityCommand(CommandTerm):
             )
             self.random_ang_vel_z *= torch.abs(self.random_ang_vel_z) > 0.5
 
+        # A target only counts as a curriculum attempt when position control is
+        # active and the target is far enough away to require meaningful travel.
+        initial_target_distance = torch.norm(
+            self.pos_command_w[env_ids, :2] - self.robot.data.root_pos_w[env_ids, :2], dim=1
+        )
+        active_goal = (
+            ~self.is_standing_env[env_ids]
+            & ~self.random_velocity_indices[env_ids]
+            & (initial_target_distance >= self.cfg.curriculum_min_target_distance)
+        )
+        self._goal_initial_distance[env_ids] = initial_target_distance
+        self._goal_active[env_ids] = active_goal
+        self._goal_reached[env_ids] = False
+        self.metrics["goal_attempts"][env_ids] += active_goal.float()
+
     def _update_command(self):
         """Re-target the position command to the current root state."""
         target_vec = self.pos_command_w - self.robot.data.root_pos_w[:, :3]
         target_dist = torch.norm(target_vec[:, :2], dim=1)
+
+        goal_progress = torch.clamp(
+            1.0 - target_dist / torch.clamp(self._goal_initial_distance, min=1e-6), min=0.0, max=1.0
+        )
+        self.metrics["best_goal_progress"] = torch.maximum(
+            self.metrics["best_goal_progress"], torch.where(self._goal_active, goal_progress, 0.0)
+        )
+        newly_reached = self._goal_active & ~self._goal_reached & (target_dist <= self.cfg.target_dis_threshold)
+        self.metrics["goal_successes"] += newly_reached.float()
+        self._goal_reached |= newly_reached
+
         self.pos_command_b[:] = quat_apply_inverse(yaw_quat(self.robot.data.root_quat_w), target_vec)
         self.vel_command_b[:, :2] = self.pos_command_b[:, :2] * self.cfg.velocity_control_stiffness
 
@@ -293,6 +339,10 @@ class PoseVelocityCommand(CommandTerm):
         self.vel_command_b[random_velocity_env_ids, 0] = self.random_lin_vel_x[random_velocity_env_ids]
         self.vel_command_b[random_velocity_env_ids, 1] = self.random_lin_vel_y[random_velocity_env_ids]
         self.vel_command_b[random_velocity_env_ids, 2] = self.random_ang_vel_z[random_velocity_env_ids]
+
+        move_distance = torch.norm(self.robot.data.root_pos_w[:, :2] - self._env.scene.env_origins[:, :2], dim=1)
+        self.metrics["max_move_distance"] = torch.maximum(self.metrics["max_move_distance"], move_distance)
+        self.metrics["commanded_distance_xy"] += torch.norm(self.vel_command_b[:, :2], dim=1) * self._env.step_dt
 
     def _set_debug_vis_impl(self, debug_vis: bool):
         # create markers if necessary for the first tome

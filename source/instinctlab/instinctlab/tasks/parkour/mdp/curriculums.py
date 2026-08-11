@@ -1,53 +1,78 @@
 from __future__ import annotations
 
-import torch
 from collections.abc import Sequence
 from typing import TYPE_CHECKING
 
-from isaaclab.assets import Articulation
-from isaaclab.managers import SceneEntityCfg
+import torch
 from isaaclab.terrains import TerrainImporter
 
 if TYPE_CHECKING:
     from isaaclab.envs import ManagerBasedRLEnv
 
 
-def tracking_exp_vel(
+def terrain_levels_parkour(
     env: ManagerBasedRLEnv,
     env_ids: Sequence[int],
-    asset_cfg: SceneEntityCfg = SceneEntityCfg("robot"),
-    lin_vel_threshold: tuple = (0.3, 0.6),
-    ang_vel_threshold: tuple = (0.3, 0.5),
+    survival_ratio: float = 0.9,
+    min_goal_successes: int = 1,
+    min_goal_progress: float = 0.5,
+    stand_tracking_threshold: tuple[float, float] = (0.5, 0.8),
 ) -> torch.Tensor:
-    """Curriculum based on the velocity tracking performance (exponential score) of the robot.
+    """Update terrain levels from task success instead of velocity reward alone.
 
-    This term is used to increase the difficulty of the terrain when the robot tracks its commanded velocity well
-    (high score). It decreases the difficulty when the robot tracks its commanded velocity poorly (low score).
-
-    Args:
-        env: The learning environment.
-        env_ids: The environment ids for which the curriculum should be computed.
-        asset_cfg: The configuration of the robot articulation in the scene.
-        lin_vel_threshold: A tuple specifying the lower and upper threshold for the linear velocity tracking
-            score (exponential kernel).
-            If the score is below the lower threshold (poor tracking), the terrain difficulty is decreased.
-            If the score is above the upper threshold (good tracking), the terrain difficulty is increased.
-        ang_vel_threshold: A tuple specifying the lower and upper threshold for the angular velocity tracking
-            score (exponential kernel).
-            Similar logic applies as lin_vel_threshold.
-    Returns:
-        The mean terrain level for the given environment ids.
+    Position-controlled terrains advance after reaching a meaningful target and
+    surviving the episode. Random-velocity terrains use Go2-style maximum travel
+    distance. Zero-command terrains advance only when the robot survives while
+    remaining stable.
     """
-    # extract the used quantities (to enable type-hinting)
-    asset: Articulation = env.scene[asset_cfg.name]
     terrain: TerrainImporter = env.scene.terrain
     command = env.command_manager.get_term("base_velocity")
-    tracking_exp_vel_xy = command.metrics["tracking_exp_vel_xy"][env_ids]
-    tracking_exp_vel_yaw = command.metrics["tracking_exp_vel_yaw"][env_ids]
-    move_up = (tracking_exp_vel_xy > lin_vel_threshold[1]) * (tracking_exp_vel_yaw > ang_vel_threshold[1])
-    move_down = tracking_exp_vel_xy < lin_vel_threshold[0]
-    move_down *= ~move_up
-    # update terrain levels
+
+    episode_steps = env.episode_length_buf[env_ids]
+    has_episode = episode_steps > 0
+    episode_fraction = episode_steps.float() / float(env.max_episode_length)
+    survived = episode_fraction >= survival_ratio
+
+    goal_attempts = command.metrics["goal_attempts"][env_ids]
+    goal_successes = command.metrics["goal_successes"][env_ids]
+    best_goal_progress = command.metrics["best_goal_progress"][env_ids]
+    random_velocity = command.random_velocity_indices[env_ids]
+    has_goal_attempt = goal_attempts > 0
+
+    # Goal-based parkour terrains: reaching the target demonstrates obstacle
+    # traversal. Random standing samples on these terrains remain neutral.
+    goal_terrain = ~random_velocity
+    goal_solved = goal_successes >= min_goal_successes
+    move_up_goal = has_episode & goal_terrain & has_goal_attempt & survived & goal_solved
+    move_down_goal = (
+        has_episode & goal_terrain & has_goal_attempt & ~goal_solved & (best_goal_progress < min_goal_progress)
+    )
+
+    # Random-velocity terrains follow the Go2 curriculum using maximum episode
+    # displacement. The integrated command distance makes the demotion test
+    # independent of command resampling frequency.
+    max_move_distance = command.metrics["max_move_distance"][env_ids]
+    commanded_distance = command.metrics["commanded_distance_xy"][env_ids]
+    moving_random = random_velocity & (commanded_distance > 1e-3)
+    terrain_cfg = terrain.cfg.terrain_generator
+    sub_terrain_border_width = getattr(terrain_cfg, "sub_terrain_border_width", 0.0) or 0.0
+    terrain_length = max(0.0, terrain_cfg.size[0] - 2.0 * sub_terrain_border_width)
+    move_up_random = has_episode & moving_random & survived & (max_move_distance > terrain_length / 2)
+    move_down_random = has_episode & moving_random & (
+        ~survived | (max_move_distance < commanded_distance * 0.5)
+    )
+
+    # Dedicated zero-command terrain: completing the episode with high linear
+    # and yaw tracking scores means the robot remained stationary and stable.
+    standing_random = random_velocity & ~moving_random
+    tracking_xy = command.metrics["tracking_exp_vel_xy"][env_ids]
+    tracking_yaw = command.metrics["tracking_exp_vel_yaw"][env_ids]
+    standing_good = (tracking_xy >= stand_tracking_threshold[1]) & (tracking_yaw >= stand_tracking_threshold[1])
+    standing_poor = (tracking_xy < stand_tracking_threshold[0]) | (tracking_yaw < stand_tracking_threshold[0])
+    move_up_standing = has_episode & standing_random & survived & standing_good
+    move_down_standing = has_episode & standing_random & (~survived | standing_poor)
+
+    move_up = move_up_goal | move_up_random | move_up_standing
+    move_down = (move_down_goal | move_down_random | move_down_standing) & ~move_up
     terrain.update_env_origins(env_ids, move_up, move_down)
-    # return the mean terrain level
     return torch.mean(terrain.terrain_levels.float())

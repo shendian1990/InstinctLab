@@ -1,8 +1,8 @@
 from __future__ import annotations
 
-import torch
-from typing import TYPE_CHECKING, Sequence
+from typing import TYPE_CHECKING
 
+import torch
 from isaaclab.managers import SceneEntityCfg
 from isaaclab.sensors import ContactSensor
 

@@ -172,7 +172,7 @@ class T5FlatRewardsCfg:
     is_terminated = RewTerm(func=mdp.is_terminated, weight=-150.0)
 
     # Root penalties.
-    lin_vel_z_l2 = RewTerm(func=locomotion_mdp.lin_vel_z_l2, weight=-3.0)
+    lin_vel_z_l2 = RewTerm(func=locomotion_mdp.lin_vel_z_l2, weight=-2.0)
     ang_vel_xy_l2 = RewTerm(func=locomotion_mdp.ang_vel_xy_l2, weight=-0.05)
     base_height_l2 = RewTerm(
         func=locomotion_mdp.base_height_l2,

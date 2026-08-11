@@ -34,6 +34,12 @@ class InstinctRlMlpCfg(InstinctRlParallelBlockCfg):
     nonlinearity: str = MISSING
     """The activation function for the encoder network."""
 
+    last_nonlinearity: str | None = None
+    """Optional activation for the last MLP head layer. Defaults to ``nonlinearity``."""
+
+    last_layer_norm: bool = False
+    """Whether to normalize the final latent vector."""
+
 
 @configclass
 class InstinctRlConv2dHeadCfg(InstinctRlParallelBlockCfg):
@@ -59,6 +65,12 @@ class InstinctRlConv2dHeadCfg(InstinctRlParallelBlockCfg):
 
     nonlinearity: str = MISSING
     """The activation function for the encoder network."""
+
+    last_nonlinearity: str | None = None
+    """Optional activation for the final latent layer. Defaults to ``nonlinearity``."""
+
+    last_layer_norm: bool = False
+    """Whether to normalize the final latent vector."""
 
     use_maxpool: bool = False
     """Whether to use max pooling in the convolutional layers."""

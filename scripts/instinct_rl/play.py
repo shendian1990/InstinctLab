@@ -37,6 +37,12 @@ parser.add_argument(
     help="Print compact foot-contact and base vertical-motion diagnostics at this step interval.",
 )
 parser.add_argument(
+    "--gait_log_envs",
+    type=int,
+    default=1,
+    help="Number of leading environments included in gait diagnostics.",
+)
+parser.add_argument(
     "--no_terminate", action="store_true", default=False, help="Do not remove termination conditions in simulation."
 )
 parser.add_argument(
@@ -201,22 +207,63 @@ def main():
     if args_cli.gait_log_interval > 0:
         robot = env.unwrapped.scene["robot"]
         contact_sensor = env.unwrapped.scene.sensors["contact_forces"]
+        terrain = env.unwrapped.scene["terrain"]
         foot_ids, foot_names = contact_sensor.find_bodies(".*_foot_link")
         robot_foot_ids, robot_foot_names = robot.find_bodies(".*_foot_link")
         assert foot_names == robot_foot_names, (foot_names, robot_foot_names)
+        num_tracked_envs = min(args_cli.gait_log_envs, env.unwrapped.num_envs)
+
+        # TerrainImporter stores a column index, not the sub-terrain name. Rebuild
+        # TerrainGenerator's deterministic curriculum column-to-name mapping.
+        terrain_names_by_column = []
+        terrain_generator_cfg = terrain.cfg.terrain_generator
+        if terrain_generator_cfg is not None and terrain_generator_cfg.curriculum:
+            sub_terrain_names = list(terrain_generator_cfg.sub_terrains.keys())
+            proportions = np.asarray(
+                [cfg.proportion for cfg in terrain_generator_cfg.sub_terrains.values()], dtype=np.float64
+            )
+            proportions /= np.sum(proportions)
+            cumulative_proportions = np.cumsum(proportions)
+            terrain_names_by_column = [
+                sub_terrain_names[
+                    int(np.min(np.where(column / terrain_generator_cfg.num_cols + 0.001 < cumulative_proportions)[0]))
+                ]
+                for column in range(terrain_generator_cfg.num_cols)
+            ]
+
+        reward_manager = env.unwrapped.reward_manager
         gait_log = {
             "robot": robot,
             "sensor": contact_sensor,
+            "terrain": terrain,
+            "terrain_names_by_column": terrain_names_by_column,
+            "reward_manager": reward_manager,
+            "reward_names": list(reward_manager.active_terms),
+            "num_envs": num_tracked_envs,
             "foot_ids": foot_ids,
             "foot_names": foot_names,
             "robot_foot_ids": robot_foot_ids,
             "height": [],
             "vel_z": [],
+            "vel_x": [],
+            "vel_y": [],
+            "cmd": [],
+            "pitch": [],
+            "pitch_rate": [],
+            "roll": [],
             "flight": [],
             "contact_count": [],
             "peak_force": [],
             "foot_height": [],
             "foot_contact": [],
+            "action_rms": [],
+            "action_delta_rms": [],
+            "rewards": [],
+            "reward_terms": [],
+            "dones": [],
+            "terrain_levels": [],
+            "terrain_types": [],
+            "previous_actions": None,
         }
     # simulate environment
     while simulation_app.is_running():
@@ -235,58 +282,157 @@ def main():
             sensor = gait_log["sensor"]
             foot_ids = gait_log["foot_ids"]
             robot_foot_ids = gait_log["robot_foot_ids"]
-            forces = torch.linalg.norm(sensor.data.net_forces_w[0, foot_ids], dim=-1)
+            num_tracked_envs = gait_log["num_envs"]
+            tracked_slice = slice(0, num_tracked_envs)
+            forces = torch.linalg.norm(sensor.data.net_forces_w[tracked_slice, foot_ids], dim=-1)
             contacts = forces > 1.0
-            gait_log["height"].append(float(robot.data.root_pos_w[0, 2]))
-            gait_log["vel_z"].append(float(robot.data.root_com_lin_vel_b[0, 2]))
-            gait_log["flight"].append(float(torch.sum(contacts) == 0))
-            gait_log["contact_count"].append(float(torch.sum(contacts)))
-            gait_log["peak_force"].append(float(torch.max(forces)))
+            roll, pitch, _ = math_utils.euler_xyz_from_quat(robot.data.root_quat_w[tracked_slice])
+            command = env.unwrapped.command_manager.get_command("base_velocity")[tracked_slice]
+            previous_actions = gait_log["previous_actions"]
+            if previous_actions is None:
+                action_delta_rms = torch.zeros(num_tracked_envs, device=actions.device)
+            else:
+                action_delta_rms = torch.sqrt(torch.mean(torch.square(actions[tracked_slice] - previous_actions), dim=-1))
+            gait_log["previous_actions"] = actions[tracked_slice].clone()
+
+            gait_log["height"].append(robot.data.root_pos_w[tracked_slice, 2].cpu().numpy())
+            gait_log["vel_z"].append(robot.data.root_com_lin_vel_b[tracked_slice, 2].cpu().numpy())
+            gait_log["vel_x"].append(robot.data.root_com_lin_vel_b[tracked_slice, 0].cpu().numpy())
+            gait_log["vel_y"].append(robot.data.root_com_lin_vel_b[tracked_slice, 1].cpu().numpy())
+            gait_log["cmd"].append(command.cpu().numpy())
+            gait_log["pitch"].append(pitch.cpu().numpy())
+            gait_log["pitch_rate"].append(robot.data.root_com_ang_vel_b[tracked_slice, 1].cpu().numpy())
+            gait_log["roll"].append(roll.cpu().numpy())
+            gait_log["flight"].append((torch.sum(contacts, dim=-1) == 0).float().cpu().numpy())
+            gait_log["contact_count"].append(torch.sum(contacts, dim=-1).float().cpu().numpy())
+            gait_log["peak_force"].append(torch.max(forces, dim=-1).values.cpu().numpy())
             gait_log["foot_height"].append(
-                robot.data.body_pos_w[0, robot_foot_ids, 2].cpu().numpy()
+                robot.data.body_pos_w[tracked_slice, robot_foot_ids, 2].cpu().numpy()
             )
             gait_log["foot_contact"].append(contacts.cpu().numpy())
+            gait_log["action_rms"].append(
+                torch.sqrt(torch.mean(torch.square(actions[tracked_slice]), dim=-1)).cpu().numpy()
+            )
+            gait_log["action_delta_rms"].append(action_delta_rms.cpu().numpy())
+            gait_log["rewards"].append(rewards[tracked_slice].cpu().numpy())
+            gait_log["reward_terms"].append(
+                gait_log["reward_manager"]._step_reward[tracked_slice].detach().cpu().numpy()
+            )
+            gait_log["dones"].append(dones[tracked_slice].float().cpu().numpy())
+            gait_log["terrain_levels"].append(gait_log["terrain"].terrain_levels[tracked_slice].cpu().numpy())
+            gait_log["terrain_types"].append(gait_log["terrain"].terrain_types[tracked_slice].cpu().numpy())
             if timestep % args_cli.gait_log_interval == 0:
-                command = env.unwrapped.command_manager.get_command("base_velocity")[0]
-                air_times = sensor.data.current_air_time[0, foot_ids]
+                command_history = np.asarray(gait_log["cmd"])
+                vel_x = np.asarray(gait_log["vel_x"])
+                vel_z = np.asarray(gait_log["vel_z"])
+                pitch_history = np.rad2deg(np.asarray(gait_log["pitch"]))
+                pitch_rate = np.rad2deg(np.asarray(gait_log["pitch_rate"]))
                 foot_height = np.asarray(gait_log["foot_height"])
                 foot_contact = np.asarray(gait_log["foot_contact"], dtype=bool)
-                contact_height = np.asarray(
-                    [
-                        np.median(foot_height[:, index][foot_contact[:, index]])
-                        if np.any(foot_contact[:, index])
-                        else np.min(foot_height[:, index])
-                        for index in range(foot_height.shape[1])
+                reward_terms = np.asarray(gait_log["reward_terms"])
+                terrain_names_by_column = gait_log["terrain_names_by_column"]
+                done_history = np.asarray(gait_log["dones"])
+                terrain_level_history = np.asarray(gait_log["terrain_levels"])
+                terrain_type_history = np.asarray(gait_log["terrain_types"])
+                print(f"\n[GAIT window={len(vel_x):04d} steps ending at step={timestep:05d}]", flush=True)
+                for env_index in range(num_tracked_envs):
+                    # Metrics spanning an automatic reset mix two unrelated terrain
+                    # episodes. Select the longest reset-free part of this window.
+                    reset_indices = np.flatnonzero(done_history[:, env_index])
+                    segment_boundaries = [0, *reset_indices.tolist(), len(vel_x)]
+                    segments = [
+                        (segment_boundaries[index], segment_boundaries[index + 1])
+                        for index in range(len(segment_boundaries) - 1)
+                        if segment_boundaries[index + 1] > segment_boundaries[index]
                     ]
-                )
-                swing_clearance = np.max(foot_height - contact_height[None, :], axis=0)
-                contact_bits = " ".join(
-                    f"{name.split('_')[0]}:{int(contact)}"
-                    for name, contact in zip(gait_log["foot_names"], contacts.tolist())
-                )
-                print(
-                    f"[GAIT step={timestep:05d}] cmd=({command[0]:+.2f},{command[1]:+.2f},{command[2]:+.2f}) "
-                    f"contact=[{contact_bits}] air={air_times.tolist()} "
-                    f"height(mean/range)={np.mean(gait_log['height']):.3f}/"
-                    f"{np.ptp(gait_log['height']):.3f}m "
-                    f"vel_z(rms/max)={np.sqrt(np.mean(np.square(gait_log['vel_z']))):.3f}/"
-                    f"{np.max(np.abs(gait_log['vel_z'])):.3f}m/s "
-                    f"flight={np.mean(gait_log['flight']):.1%} "
-                    f"contacts_mean={np.mean(gait_log['contact_count']):.2f} "
-                    f"peak_force={np.max(gait_log['peak_force']):.1f}N "
-                    f"foot_z_range={np.min(foot_height, axis=0).round(3).tolist()}.."
-                    f"{np.max(foot_height, axis=0).round(3).tolist()}m "
-                    f"swing_clearance={swing_clearance.round(3).tolist()}m",
-                    flush=True,
-                )
+                    segment_start, segment_end = max(segments, key=lambda segment: segment[1] - segment[0])
+                    segment = slice(segment_start, segment_end)
+                    segment_steps = segment_end - segment_start
+                    terrain_column = int(terrain_type_history[segment, env_index][-1])
+                    terrain_level = int(terrain_level_history[segment, env_index][-1])
+                    terrain_name = (
+                        terrain_names_by_column[terrain_column]
+                        if terrain_column < len(terrain_names_by_column)
+                        else f"column_{terrain_column}"
+                    )
+                    cmd_x = command_history[segment, env_index, 0]
+                    vx = vel_x[segment, env_index]
+                    vx_error = vx - cmd_x
+                    moving_command = cmd_x > 0.3
+                    stalled = moving_command & (vx < 0.15)
+                    backwards = moving_command & (vx < 0.0)
+                    contact_height = np.asarray(
+                        [
+                            np.median(
+                                foot_height[segment, env_index, foot_index][
+                                    foot_contact[segment, env_index, foot_index]
+                                ]
+                            )
+                            if np.any(foot_contact[segment, env_index, foot_index])
+                            else np.min(foot_height[segment, env_index, foot_index])
+                            for foot_index in range(foot_height.shape[2])
+                        ]
+                    )
+                    swing_clearance = np.max(
+                        foot_height[segment, env_index] - contact_height[None, :], axis=0
+                    )
+                    current_contacts = foot_contact[segment, env_index][-1]
+                    contact_bits = " ".join(
+                        f"{name.split('_')[0]}:{int(contact)}"
+                        for name, contact in zip(gait_log["foot_names"], current_contacts.tolist())
+                    )
+                    mean_reward_terms = np.mean(reward_terms[segment, env_index], axis=0)
+                    top_reward_indices = np.argsort(np.abs(mean_reward_terms))[-5:][::-1]
+                    top_rewards = ", ".join(
+                        f"{gait_log['reward_names'][index]}={mean_reward_terms[index]:+.2f}"
+                        for index in top_reward_indices
+                    )
+                    reset_count = int(np.sum(done_history[:, env_index]))
+                    print(
+                        f"  env={env_index:02d} terrain={terrain_name} level={terrain_level} "
+                        f"samples={segment_steps} resets={reset_count} "
+                        f"cmd_x={np.mean(cmd_x):+.2f} vx={np.mean(vx):+.2f}[{np.min(vx):+.2f},{np.max(vx):+.2f}] "
+                        f"vx_err_rms={np.sqrt(np.mean(np.square(vx_error))):.2f} "
+                        f"stall/back={np.mean(stalled):.0%}/{np.mean(backwards):.0%}",
+                        flush=True,
+                    )
+                    print(
+                        f"    pitch={np.mean(pitch_history[segment, env_index]):+.1f}deg "
+                        f"range=[{np.min(pitch_history[segment, env_index]):+.1f},"
+                        f"{np.max(pitch_history[segment, env_index]):+.1f}] "
+                        f"pitch_rate_rms={np.sqrt(np.mean(np.square(pitch_rate[segment, env_index]))):.1f}deg/s "
+                        f"vz_rms={np.sqrt(np.mean(np.square(vel_z[segment, env_index]))):.2f}m/s "
+                        f"height_p2p={np.ptp(np.asarray(gait_log['height'])[segment, env_index]):.3f}m "
+                        f"action/delta_rms={np.mean(np.asarray(gait_log['action_rms'])[segment, env_index]):.2f}/"
+                        f"{np.mean(np.asarray(gait_log['action_delta_rms'])[segment, env_index]):.2f} "
+                        f"flight={np.mean(np.asarray(gait_log['flight'])[segment, env_index]):.0%} "
+                        f"contacts={np.mean(np.asarray(gait_log['contact_count'])[segment, env_index]):.1f} "
+                        f"peakF={np.max(np.asarray(gait_log['peak_force'])[segment, env_index]):.0f}N "
+                        f"clearance={swing_clearance.round(3).tolist()} contact=[{contact_bits}] "
+                        f"reward={np.mean(np.asarray(gait_log['rewards'])[segment, env_index]):+.3f} ({top_rewards})",
+                        flush=True,
+                    )
                 for key in (
                     "height",
                     "vel_z",
+                    "vel_x",
+                    "vel_y",
+                    "cmd",
+                    "pitch",
+                    "pitch_rate",
+                    "roll",
                     "flight",
                     "contact_count",
                     "peak_force",
                     "foot_height",
                     "foot_contact",
+                    "action_rms",
+                    "action_delta_rms",
+                    "rewards",
+                    "reward_terms",
+                    "dones",
+                    "terrain_levels",
+                    "terrain_types",
                 ):
                     gait_log[key].clear()
 

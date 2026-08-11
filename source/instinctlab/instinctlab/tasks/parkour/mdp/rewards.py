@@ -1,8 +1,9 @@
 from __future__ import annotations
 
-import torch
 from typing import TYPE_CHECKING
 
+import torch
+from isaaclab.assets import RigidObject
 from isaaclab.managers import SceneEntityCfg
 from isaaclab.sensors import ContactSensor
 from isaaclab.utils.math import quat_apply_inverse
@@ -102,12 +103,40 @@ def dont_wait(
     env: ManagerBasedRLEnv, command_name: str, asset_cfg: SceneEntityCfg = SceneEntityCfg("robot")
 ) -> torch.Tensor:
     """Penalize standing still when there is a forward velocity command."""
-    # extract the used quantities (to enable type-hinting)
     asset: RigidObject = env.scene[asset_cfg.name]
-    # compute the error
     lin_vel_cmd_x = env.command_manager.get_command(command_name)[:, 0]
     lin_vel_x = asset.data.root_lin_vel_b[:, 0]
-    return (lin_vel_cmd_x > 0.3) * ((lin_vel_x < 0.15).float() + (lin_vel_x < 0).float() + (lin_vel_x < -0.15).float())
+    return (lin_vel_cmd_x > 0.3) * (
+        (lin_vel_x < 0.15).float() + (lin_vel_x < 0).float() + (lin_vel_x < -0.15).float()
+    )
+
+
+def dont_wait_continuous(
+    env: ManagerBasedRLEnv,
+    command_name: str,
+    minimum_velocity: float = 0.15,
+    asset_cfg: SceneEntityCfg = SceneEntityCfg("robot"),
+) -> torch.Tensor:
+    """Continuously penalize falling short of a small positive forward velocity."""
+    asset: RigidObject = env.scene[asset_cfg.name]
+    lin_vel_cmd_x = env.command_manager.get_command(command_name)[:, 0]
+    lin_vel_x = asset.data.root_lin_vel_b[:, 0]
+    target_min_velocity = torch.clamp(lin_vel_cmd_x, min=0.0, max=minimum_velocity)
+    return torch.clamp(torch.relu(target_min_velocity - lin_vel_x) / minimum_velocity, max=1.0)
+
+
+def backward_velocity(
+    env: ManagerBasedRLEnv,
+    command_name: str,
+    full_penalty_command: float = 0.3,
+    asset_cfg: SceneEntityCfg = SceneEntityCfg("robot"),
+) -> torch.Tensor:
+    """Penalize backward body velocity while a forward command is active."""
+    asset: RigidObject = env.scene[asset_cfg.name]
+    lin_vel_cmd_x = env.command_manager.get_command(command_name)[:, 0]
+    lin_vel_x = asset.data.root_lin_vel_b[:, 0]
+    forward_command_scale = torch.clamp(lin_vel_cmd_x / full_penalty_command, min=0.0, max=1.0)
+    return forward_command_scale * torch.relu(-lin_vel_x)
 
 
 def feet_orientation_contact(

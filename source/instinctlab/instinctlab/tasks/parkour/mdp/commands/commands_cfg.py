@@ -67,6 +67,9 @@ class PoseVelocityCommandCfg(CommandTermCfg):
     target_dis_threshold: float = 0.2
     """The distance threshold to the target position below which the command is set to zero. Defaults to 0.2."""
 
+    curriculum_min_target_distance: float = 1.0
+    """Minimum initial target distance for an attempt to count towards the terrain curriculum."""
+
     flat_patch_visualizer_cfg: VisualizationMarkersCfg = VisualizationMarkersCfg(
         prim_path="/Visuals/TerrainFlatPatches",
         markers={

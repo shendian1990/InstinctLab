@@ -17,6 +17,8 @@ class DepthEncoderConv2dCfg(InstinctRlConv2dHeadCfg):
     hidden_sizes = [256, 256]
     paddings = [1]
     nonlinearity = "ReLU"
+    last_nonlinearity = "LeakyReLU"
+    last_layer_norm = True
     use_maxpool = True
     component_names = ["depth_image"]
 
@@ -40,18 +42,22 @@ class T5ParkourPolicyCfg(InstinctRlEncoderMoEActorCriticCfg):
 @configclass
 class T5ParkourAlgorithmCfg(InstinctRlPpoAlgorithmCfg):
     class_name = "PPO"
-    value_loss_coef = 1.0
+    value_loss_coef = 0.5
+    value_loss_type = "huber"
+    value_loss_delta = 10.0
+    value_bootstrap_clip = 50.0
+    return_clip = 50.0
     use_clipped_value_loss = True
     clip_param = 0.2
     entropy_coef = 0.006
     num_learning_epochs = 5
     num_mini_batches = 4
-    learning_rate = 1.0e-3
+    learning_rate = 3.0e-4
     schedule = "adaptive"
     gamma = 0.99
     lam = 0.95
     desired_kl = 0.01
-    max_grad_norm = 1.0
+    max_grad_norm = 0.5
 
 
 @configclass
@@ -63,6 +69,10 @@ class T5ParkourPPORunnerCfg(InstinctRlOnPolicyRunnerCfg):
     experiment_name = "t5_parkour"
     resume = False
     load_run = ""
-    empirical_normalization = False
+    empirical_normalization = True
+    normalizers = {
+        "policy": {"class_name": "EmpiricalNormalization", "eps": 1.0e-2, "until": 50_000_000},
+        "critic": {"class_name": "EmpiricalNormalization", "eps": 1.0e-2, "until": 50_000_000},
+    }
     policy = T5ParkourPolicyCfg()
     algorithm = T5ParkourAlgorithmCfg()

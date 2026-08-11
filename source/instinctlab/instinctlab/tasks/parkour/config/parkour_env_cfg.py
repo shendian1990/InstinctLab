@@ -675,7 +675,13 @@ class CurriculumCfg:
     """Curriculum terms for the MDP."""
 
     terrain_levels = CurrTerm(
-        func=mdp.tracking_exp_vel, params={"lin_vel_threshold": (0.3, 0.6), "ang_vel_threshold": (0.0, 0.0)}
+        func=mdp.terrain_levels_parkour,
+        params={
+            "survival_ratio": 0.9,
+            "min_goal_successes": 1,
+            "min_goal_progress": 0.5,
+            "stand_tracking_threshold": (0.5, 0.8),
+        },
     )
 
 

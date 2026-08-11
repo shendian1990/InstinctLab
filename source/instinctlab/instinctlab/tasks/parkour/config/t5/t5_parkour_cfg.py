@@ -70,13 +70,41 @@ class T5ParkourRewards(T5FlatRewardsCfg):
 
     # Absolute base height is not meaningful when climbing terrain.
     base_height_l2 = None
+    # Keep structural body collisions expensive, but allow light calf brushes
+    # while stepping onto obstacles. Calf penetration remains covered by the
+    # virtual-obstacle volume-point penalty below.
+    undesired_contacts = RewTerm(
+        func=locomotion_mdp.undesired_contacts,
+        weight=-1.0,
+        params={
+            "sensor_cfg": SceneEntityCfg(
+                "contact_forces", body_names=["torso_link", ".*_hip_link", ".*_thigh_link"]
+            ),
+            "threshold": 5.0,
+        },
+    )
+    calf_contacts = RewTerm(
+        func=locomotion_mdp.undesired_contacts,
+        weight=-0.25,
+        params={
+            "sensor_cfg": SceneEntityCfg("contact_forces", body_names=".*_calf_link"),
+            "threshold": 5.0,
+        },
+    )
     heading_error = RewTerm(
         func=mdp.heading_error, weight=-1.0, params={"command_name": "base_velocity"}
     )
     dont_wait = RewTerm(
-        func=mdp.dont_wait, weight=-0.5, params={"command_name": "base_velocity"}
+        func=mdp.dont_wait_continuous,
+        weight=-1.0,
+        params={"command_name": "base_velocity", "minimum_velocity": 0.15},
     )
-    is_alive = RewTerm(func=mdp.is_alive, weight=3.0)
+    backward_velocity = RewTerm(
+        func=mdp.backward_velocity,
+        weight=-2.0,
+        params={"command_name": "base_velocity", "full_penalty_command": 0.3},
+    )
+    #is_alive = RewTerm(func=mdp.is_alive, weight=1.5)
     volume_points_penetration = RewTerm(
         func=mdp.volume_points_penetration,
         weight=-4.0,
@@ -161,6 +189,9 @@ class T5ParkourEnvCfg(ParkourEnvCfg):
     def __post_init__(self):
         super().__post_init__()
         self.scene.terrain.terrain_generator = ROUGH_TERRAINS_CFG
+        # T5 has no parkour motion prior, so begin on low obstacles and let the
+        # velocity-tracking curriculum introduce harder terrain progressively.
+        self.scene.terrain.max_init_terrain_level = 2
         self.scene.robot = T5_CFG.replace(prim_path="{ENV_REGEX_NS}/Robot")
         self.scene.motion_reference = None
 
@@ -184,6 +215,14 @@ class T5ParkourEnvCfg(ParkourEnvCfg):
             ),
             debug_vis=False,
         )
+        # Scan from slightly behind the foot to 15 cm ahead. The highest hit is
+        # used by the clearance rewards, so a stair edge raises the requested
+        # swing height before the foot collides with it.
+        for scanner_name in T5_FOOT_HEIGHT_SENSOR_NAMES:
+            scanner_cfg = getattr(self.scene, scanner_name)
+            scanner_cfg.offset.pos = (0.06, 0.0, 2.0)
+            scanner_cfg.pattern_cfg.size = (0.18, 0.10)
+            scanner_cfg.pattern_cfg.resolution = 0.04
         self.scene.camera.prim_path = "{ENV_REGEX_NS}/Robot/torso_link"
         # Keep self-collision meshes out of the ray caster. The physical mount
         # is also placed ahead of the torso so the cropped lower-half FOV does

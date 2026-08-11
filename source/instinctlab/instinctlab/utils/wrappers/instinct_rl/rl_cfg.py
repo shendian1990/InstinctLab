@@ -174,6 +174,18 @@ class InstinctRlPpoAlgorithmCfg:
     value_loss_coef: float = MISSING
     """The coefficient for the value loss."""
 
+    value_loss_type: Literal["mse", "huber"] = "mse"
+    """The value regression loss. Huber is more robust to isolated critic targets."""
+
+    value_loss_delta: float = 10.0
+    """Transition point between quadratic and linear error for Huber value loss."""
+
+    value_bootstrap_clip: float | None = None
+    """Optional absolute clamp applied to timeout-bootstrap values."""
+
+    return_clip: float | None = None
+    """Optional absolute clamp applied to computed value targets."""
+
     use_clipped_value_loss: bool = MISSING
     """Whether to use clipped value loss."""
 
