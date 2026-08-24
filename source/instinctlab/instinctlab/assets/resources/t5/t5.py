@@ -12,7 +12,9 @@ T5_URDF_PATH = Path(__file__).resolve().parent / "urdf" / "t5.urdf"
 T5_NOMINAL_BASE_HEIGHT = 0.618
 EFFORT_LIMIT = 250.0
 VELOCITY_LIMIT = 10.0
-ARMATURE = 0.05
+HIP_ARMATURE = 0.05
+THIGH_ARMATURE = 0.04
+CALF_ARMATURE = 0.01
 
 ACTION_DELAY_MIN_LAG = 0
 ACTION_DELAY_MAX_LAG = 5
@@ -21,8 +23,10 @@ ACTION_DELAY_MAX_LAG = 5
 
 HIP_STIFFNESS = 120.0
 HIP_DAMPING = 4.0
-STIFFNESS = 120.0
-DAMPING = 4.0
+THIGH_STIFFNESS = 120.0
+THIGH_DAMPING = 4.0
+CALF_STIFFNESS = 120.0
+CALF_DAMPING = 2.0
 
 
 T5_CFG = ArticulationCfg(
@@ -73,19 +77,31 @@ T5_CFG = ArticulationCfg(
             velocity_limit_sim=VELOCITY_LIMIT,
             stiffness=HIP_STIFFNESS,
             damping=HIP_DAMPING,
-            armature=ARMATURE,
+            armature=HIP_ARMATURE,
             min_delay=ACTION_DELAY_MIN_LAG,
             max_delay=ACTION_DELAY_MAX_LAG,
         ),
-        "thighs_calves": DelayedPDActuatorCfg(
-            joint_names_expr=[".*_thigh_joint", ".*_calf_joint"],
+        "thighs": DelayedPDActuatorCfg(
+            joint_names_expr=[".*_thigh_joint"],
             effort_limit=EFFORT_LIMIT,
             effort_limit_sim=EFFORT_LIMIT,
             velocity_limit=VELOCITY_LIMIT,
             velocity_limit_sim=VELOCITY_LIMIT,
-            stiffness=STIFFNESS,
-            damping=DAMPING,
-            armature=ARMATURE,
+            stiffness=THIGH_STIFFNESS,
+            damping=THIGH_DAMPING,
+            armature=THIGH_ARMATURE,
+            min_delay=ACTION_DELAY_MIN_LAG,
+            max_delay=ACTION_DELAY_MAX_LAG,
+        ),
+        "calves": DelayedPDActuatorCfg(
+            joint_names_expr=[".*_calf_joint"],
+            effort_limit=EFFORT_LIMIT,
+            effort_limit_sim=EFFORT_LIMIT,
+            velocity_limit=VELOCITY_LIMIT,
+            velocity_limit_sim=VELOCITY_LIMIT,
+            stiffness=CALF_STIFFNESS,
+            damping=CALF_DAMPING,
+            armature=CALF_ARMATURE,
             min_delay=ACTION_DELAY_MIN_LAG,
             max_delay=ACTION_DELAY_MAX_LAG,
         ),

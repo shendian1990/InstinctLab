@@ -333,7 +333,7 @@ class T5FlatRewardsCfg:
     )
     soft_landing = RewTerm(
         func=locomotion_mdp.soft_landing,
-        weight=-0.002,
+        weight=-0.01,
         params={
             "command_name": "base_velocity",
             "sensor_cfg": SceneEntityCfg("contact_forces", body_names=".*_foot_link"),

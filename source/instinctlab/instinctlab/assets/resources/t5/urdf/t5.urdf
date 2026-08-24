@@ -17,14 +17,14 @@
   <link name="torso_link">
     <inertial>
       <origin xyz="-0.0021464 0.0018781 -0.01273" rpy="0 0 0" />
-      <mass value="33.98" />
+      <mass value="33.5780000" />
       <inertia
-        ixx="0.34344215"
-        ixy="-0.00210436"
-        ixz="0.00515518"
-        iyy="1.15272514"
-        iyz="0.00100208"
-        izz="1.33533116" />
+        ixx="0.3393791"
+        ixy="-0.0020795"
+        ixz="0.0050942"
+        iyy="1.1390878"
+        iyz="0.0009902"
+        izz="1.3195335" />
     </inertial>
     <visual>
       <origin xyz="0 0 0" rpy="0 0 0" />
@@ -35,11 +35,18 @@
         <color rgba="1 1 1 1" />
       </material>
     </visual>
+    <!-- Original simplified collision geometry; uncomment to restore.
     <collision>
       <origin xyz="0 0 -0.014" rpy="0 0 0" />
       <geometry>
         <box size="0.55 0.3 0.17"/>
-        <!-- <mesh filename="../meshes/torso_link.STL" /> -->
+      </geometry>
+    </collision>
+    -->
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="../meshes/torso_link.STL" />
       </geometry>
     </collision>
   </link>
@@ -47,15 +54,15 @@
   
   <link name="FL_hip_link">
     <inertial>
-      <origin xyz="0.071763 0.013112 -9.7697E-05" rpy="0 0 0" />
-      <mass value="3.246" />
+      <origin xyz="0.066883 0.012319 -0.00010597" rpy="0 0 0" />
+      <mass value="4.0000000" />
       <inertia
-        ixx="0.00761976"
-        ixy="-0.00038873"
-        ixz="0.00000458"
-        iyy="0.01142340"
-        iyz="0.00000321"
-        izz="0.00918017" />
+        ixx="0.0094855"
+        ixy="-0.0004945"
+        ixz="0.0000021"
+        iyy="0.0138611"
+        iyz="0.0000037"
+        izz="0.0111774" />
     </inertial>
     <visual>
       <origin xyz="0 0 0" rpy="0 0 0" />
@@ -66,11 +73,18 @@
         <color rgba="1 1 1 1" />
       </material>
     </visual>
+    <!-- Original simplified collision geometry; uncomment to restore.
     <collision>
       <origin xyz="0.083 0.03 0" rpy="1.57079 0 0" />
       <geometry>
         <cylinder length="0.09" radius="0.065"/>
-        <!-- <mesh filename="../meshes/FL_hip_link.STL" /> -->
+      </geometry>
+    </collision>
+    -->
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="../meshes/FL_hip_link.STL" />
       </geometry>
     </collision>
   </link>
@@ -85,15 +99,15 @@
   
   <link name="FL_thigh_link">
     <inertial>
-      <origin xyz="-0.0058149 0.11053 -0.054272" rpy="0 0 0" />
-      <mass value="4.863" />
+      <origin xyz="-0.0077894 0.098132 -0.057009" rpy="0 0 0" />
+      <mass value="5.1480000" />
       <inertia
-        ixx="0.0652892"
-        ixy="0.0009226"
-        ixz="-0.0034297"
-        iyy="0.0630305"
-        iyz="0.0085176"
-        izz="0.0169660" />
+        ixx="0.0687125"
+        ixy="0.0012089"
+        ixz="-0.0044608"
+        iyy="0.0666980"
+        iyz="0.0087986"
+        izz="0.0182149" />
     </inertial>
     <visual>
       <origin xyz="0 0 0" rpy="0 0 0" />
@@ -105,6 +119,7 @@
         <color rgba="1 1 1 1" />
       </material>
     </visual>
+    <!-- Original simplified collision geometry; uncomment to restore.
     <collision>
       <origin xyz="0 0.07 0" rpy="1.57079 0 0" />
       <geometry>
@@ -115,7 +130,13 @@
       <origin xyz="0 0.13 -0.15" rpy="0 0 0" />
       <geometry>
         <box size="0.06 0.05 0.34"/>
-        <!-- <mesh filename="../meshes/FL_thigh_link.STL" /> -->
+      </geometry>
+    </collision>
+    -->
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="../meshes/FL_thigh_link.STL" />
       </geometry>
     </collision>
   </link>
@@ -130,15 +151,15 @@
   
   <link name="FL_calf_link">
     <inertial>
-      <origin xyz="0.023812 -2.9288E-05 -0.18065" rpy="0 0 0" />
-      <mass value="1.428" />
+      <origin xyz="0.019008 -2.6889E-05 -0.17452" rpy="0 0 0" />
+      <mass value="1.3740000" />
       <inertia
-        ixx="0.0233638"
+        ixx="0.0231019"
         ixy="-0.0000007"
-        ixz="0.0013330"
-        iyy="0.0239242"
-        iyz="-0.0000071"
-        izz="0.0008714" />
+        ixz="0.0008688"
+        iyy="0.0236223"
+        iyz="-0.0000066"
+        izz="0.0008468" />
     </inertial>
     <visual>
       <origin xyz="0 0 0" rpy="0 0 0" />
@@ -149,11 +170,18 @@
         <color rgba="1 1 1 1" />
       </material>
     </visual>
+    <!-- Original simplified collision geometry; uncomment to restore.
     <collision>
       <origin xyz="0.02 0 -0.18" rpy="0 0 0" />
       <geometry>
         <box size="0.045 0.045 0.25"/>
-        <!-- <mesh filename="../meshes/FL_calf_link.STL" /> -->
+      </geometry>
+    </collision>
+    -->
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="../meshes/FL_calf_link.STL" />
       </geometry>
     </collision>
   </link>
@@ -168,15 +196,15 @@
   
   <link name="FL_foot_link">
     <inertial>
-      <origin xyz="-0.0032387 6.3251E-08 -0.0049871" rpy="0 0 0" />
-      <mass value="0.156" />
+      <origin xyz="-0.010417 6.3106E-08 -0.015442" rpy="0 0 0" />
+      <mass value="0.1360000" />
       <inertia
-        ixx="0.0000724"
+        ixx="0.0000635"
         ixy="0.0000000"
-        ixz="0.0000134"
-        iyy="0.0000696"
+        ixz="0.0000119"
+        iyy="0.0000607"
         iyz="0.0000000"
-        izz="0.0000844" />
+        izz="0.0000731" />
     </inertial>
     <visual>
       <origin xyz="0 0 0" rpy="0 0 0" />
@@ -205,15 +233,15 @@
   
   <link name="FR_hip_link">
     <inertial>
-      <origin xyz="0.071763 -0.013112 9.7697E-05" rpy="0 0 0" />
-      <mass value="3.246" />
+      <origin xyz="0.066873 -0.012316 1.1786E-05" rpy="0 0 0" />
+      <mass value="4.0000000" />
       <inertia
-        ixx="0.00761976"
-        ixy="0.00038873"
-        ixz="-0.00000458"
-        iyy="0.01142340"
-        iyz="0.00000321"
-        izz="0.00918017" />
+        ixx="0.0094857"
+        ixy="0.0004939"
+        ixz="0.0000027"
+        iyy="0.0138603"
+        iyz="-0.0000173"
+        izz="0.0111769" />
     </inertial>
     <visual>
       <origin xyz="0 0 0" rpy="0 0 0" />
@@ -224,11 +252,18 @@
         <color rgba="1 1 1 1" />
       </material>
     </visual>
+    <!-- Original simplified collision geometry; uncomment to restore.
     <collision>
       <origin xyz="0.083 -0.03 0" rpy="1.57079 0 0" />
       <geometry>
         <cylinder length="0.09" radius="0.065"/>
-        <!-- <mesh filename="../meshes/FR_hip_link.STL" /> -->
+      </geometry>
+    </collision>
+    -->
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="../meshes/FR_hip_link.STL" />
       </geometry>
     </collision>
   </link>
@@ -243,15 +278,15 @@
   
   <link name="FR_thigh_link">
     <inertial>
-      <origin xyz="-0.0058384 -0.11053 -0.054274" rpy="0 0 0" />
-      <mass value="4.863" />
+      <origin xyz="-0.0078125 -0.098155 -0.057314" rpy="0 0 0" />
+      <mass value="5.1480000" />
       <inertia
-        ixx="0.0652886"
-        ixy="-0.0009125"
-        ixz="-0.0034219"
-        iyy="0.0630281"
-        iyz="-0.0085171"
-        izz="0.0169645" />
+        ixx="0.0689521"
+        ixy="-0.0012166"
+        ixz="-0.0044718"
+        iyy="0.0669086"
+        iyz="-0.0088320"
+        izz="0.0182506" />
     </inertial>
     <visual>
       <origin xyz="0 0 0" rpy="0 0 0" />
@@ -262,6 +297,7 @@
         <color rgba="1 1 1 1" />
       </material>
     </visual>
+    <!-- Original simplified collision geometry; uncomment to restore.
     <collision>
       <origin xyz="0 -0.07 0" rpy="1.57079 0 0" />
       <geometry>
@@ -272,7 +308,13 @@
       <origin xyz="0 -0.13 -0.15" rpy="0 0 0" />
       <geometry>
         <box size="0.06 0.05 0.34"/>
-        <!-- <mesh filename="../meshes/FR_thigh_link.STL" /> -->
+      </geometry>
+    </collision>
+    -->
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="../meshes/FR_thigh_link.STL" />
       </geometry>
     </collision>
   </link>
@@ -287,15 +329,15 @@
   
   <link name="FR_calf_link">
     <inertial>
-      <origin xyz="0.023812 -2.9288E-05 -0.18065" rpy="0 0 0" />
-      <mass value="1.428" />
+      <origin xyz="0.01901 2.7134E-05 -0.17452" rpy="0 0 0" />
+      <mass value="1.3740000" />
       <inertia
-        ixx="0.0233638"
-        ixy="-0.0000007"
-        ixz="0.0013330"
-        iyy="0.0239242"
-        iyz="-0.0000071"
-        izz="0.0008714" />
+        ixx="0.0231021"
+        ixy="0.0000007"
+        ixz="0.0008686"
+        iyy="0.0236226"
+        iyz="0.0000065"
+        izz="0.0008468" />
     </inertial>
     <visual>
       <origin xyz="0 0 0" rpy="0 0 0" />
@@ -306,11 +348,18 @@
         <color rgba="1 1 1 1" />
       </material>
     </visual>
+    <!-- Original simplified collision geometry; uncomment to restore.
     <collision>
       <origin xyz="0.02 0 -0.18" rpy="0 0 0" />
       <geometry>
         <box size="0.045 0.045 0.25"/>
-        <!-- <mesh filename="../meshes/FR_calf_link.STL" /> -->
+      </geometry>
+    </collision>
+    -->
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="../meshes/FR_calf_link.STL" />
       </geometry>
     </collision>
   </link>
@@ -325,15 +374,15 @@
   
   <link name="FR_foot_link">
     <inertial>
-      <origin xyz="-0.0032387 6.3251E-08 -0.0049871" rpy="0 0 0" />
-      <mass value="0.156" />
+      <origin xyz="-0.010417 6.3106E-08 -0.015442" rpy="0 0 0" />
+      <mass value="0.1360000" />
       <inertia
-        ixx="0.0000724"
+        ixx="0.0000635"
         ixy="0.0000000"
-        ixz="0.0000134"
-        iyy="0.0000696"
+        ixz="0.0000119"
+        iyy="0.0000607"
         iyz="0.0000000"
-        izz="0.0000844" />
+        izz="0.0000731" />
     </inertial>
     <visual>
       <origin xyz="0 0 0" rpy="0 0 0" />
@@ -362,15 +411,15 @@
   
   <link name="RL_hip_link">
     <inertial>
-      <origin xyz="-0.071763 0.013112 9.7697E-05" rpy="0 0 0" />
-      <mass value="3.246" />
+      <origin xyz="-0.066873 0.012316 1.1786E-05" rpy="0 0 0" />
+      <mass value="4.0000000" />
       <inertia
-        ixx="0.00761976"
-        ixy="0.00038873"
-        ixz="0.00000458"
-        iyy="0.01142340"
-        iyz="-0.00000321"
-        izz="0.00918017" />
+        ixx="0.0094857"
+        ixy="0.0004939"
+        ixz="-0.0000027"
+        iyy="0.0138603"
+        iyz="0.0000173"
+        izz="0.0111769" />
     </inertial>
     <visual>
       <origin xyz="0 0 0" rpy="0 0 0" />
@@ -381,11 +430,18 @@
         <color rgba="1 1 1 1" />
       </material>
     </visual>
+    <!-- Original simplified collision geometry; uncomment to restore.
     <collision>
       <origin xyz="-0.083 0.03 0" rpy="1.57079 0 0" />
       <geometry>
         <cylinder length="0.09" radius="0.065"/>
-        <!-- <mesh filename="../meshes/RL_hip_link.STL" /> -->
+      </geometry>
+    </collision>
+    -->
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="../meshes/RL_hip_link.STL" />
       </geometry>
     </collision>
   </link>
@@ -400,15 +456,15 @@
   
   <link name="RL_thigh_link">
     <inertial>
-      <origin xyz="-0.0058149 0.11053 -0.054272" rpy="0 0 0" />
-      <mass value="4.863" />
+      <origin xyz="-0.0077894 0.098132 -0.057009" rpy="0 0 0" />
+      <mass value="5.1480000" />
       <inertia
-        ixx="0.0652892"
-        ixy="0.0009226"
-        ixz="-0.0034297"
-        iyy="0.0630305"
-        iyz="0.0085176"
-        izz="0.0169660" />
+        ixx="0.0687125"
+        ixy="0.0012089"
+        ixz="-0.0044608"
+        iyy="0.0666980"
+        iyz="0.0087986"
+        izz="0.0182149" />
     </inertial>
     <visual>
       <origin xyz="0 0 0" rpy="0 0 0" />
@@ -419,6 +475,7 @@
         <color rgba="1 1 1 1" />
       </material>
     </visual>
+    <!-- Original simplified collision geometry; uncomment to restore.
     <collision>
       <origin xyz="0 0.07 0" rpy="1.57079 0 0" />
       <geometry>
@@ -429,7 +486,13 @@
       <origin xyz="0 0.13 -0.15" rpy="0 0 0" />
       <geometry>
         <box size="0.06 0.05 0.34"/>
-        <!-- <mesh filename="../meshes/RL_thigh_link.STL" /> -->
+      </geometry>
+    </collision>
+    -->
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="../meshes/RL_thigh_link.STL" />
       </geometry>
     </collision>
   </link>
@@ -444,15 +507,15 @@
   
   <link name="RL_calf_link">
     <inertial>
-      <origin xyz="0.023812 -2.9288E-05 -0.18065" rpy="0 0 0" />
-      <mass value="1.428" />
+      <origin xyz="0.019008 -2.6889E-05 -0.17452" rpy="0 0 0" />
+      <mass value="1.3740000" />
       <inertia
-        ixx="0.0233638"
+        ixx="0.0231019"
         ixy="-0.0000007"
-        ixz="0.0013330"
-        iyy="0.0239242"
-        iyz="-0.0000071"
-        izz="0.0008714" />
+        ixz="0.0008688"
+        iyy="0.0236223"
+        iyz="-0.0000066"
+        izz="0.0008468" />
     </inertial>
     <visual>
       <origin xyz="0 0 0" rpy="0 0 0" />
@@ -463,11 +526,18 @@
         <color rgba="1 1 1 1" />
       </material>
     </visual>
+    <!-- Original simplified collision geometry; uncomment to restore.
     <collision>
       <origin xyz="0.02 0 -0.18" rpy="0 0 0" />
       <geometry>
         <box size="0.045 0.045 0.25"/>
-        <!-- <mesh filename="../meshes/RL_calf_link.STL" /> -->
+      </geometry>
+    </collision>
+    -->
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="../meshes/RL_calf_link.STL" />
       </geometry>
     </collision>
   </link>
@@ -482,15 +552,15 @@
 
   <link name="RL_foot_link">
     <inertial>
-      <origin xyz="-0.0032387 6.3251E-08 -0.0049871" rpy="0 0 0" />
-      <mass value="0.156" />
+      <origin xyz="-0.010417 6.3106E-08 -0.015442" rpy="0 0 0" />
+      <mass value="0.1360000" />
       <inertia
-        ixx="0.0000724"
+        ixx="0.0000635"
         ixy="0.0000000"
-        ixz="0.0000134"
-        iyy="0.0000696"
+        ixz="0.0000119"
+        iyy="0.0000607"
         iyz="0.0000000"
-        izz="0.0000844" />
+        izz="0.0000731" />
     </inertial>
     <visual>
       <origin xyz="0 0 0" rpy="0 0 0" />
@@ -519,15 +589,15 @@
   
   <link name="RR_hip_link">
     <inertial>
-      <origin xyz="-0.071763 -0.013112 -9.7697E-05" rpy="0 0 0" />
-      <mass value="3.246" />
+      <origin xyz="-0.066883 -0.012319 -0.00010597" rpy="0 0 0" />
+      <mass value="4.0000000" />
       <inertia
-        ixx="0.00761976"
-        ixy="-0.00038873"
-        ixz="-0.00000458"
-        iyy="0.01142340"
-        iyz="-0.00000321"
-        izz="0.00918017" />
+        ixx="0.0094855"
+        ixy="-0.0004945"
+        ixz="-0.0000021"
+        iyy="0.0138611"
+        iyz="-0.0000037"
+        izz="0.0111774" />
     </inertial>
     <visual>
       <origin xyz="0 0 0" rpy="0 0 0" />
@@ -538,11 +608,18 @@
         <color rgba="1 1 1 1" />
       </material>
     </visual>
+    <!-- Original simplified collision geometry; uncomment to restore.
     <collision>
       <origin xyz="-0.083 -0.03 0" rpy="1.57079 0 0" />
       <geometry>
         <cylinder length="0.09" radius="0.065"/>
-        <!-- <mesh filename="../meshes/RR_hip_link.STL" /> -->
+      </geometry>
+    </collision>
+    -->
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="../meshes/RR_hip_link.STL" />
       </geometry>
     </collision>
   </link>
@@ -557,15 +634,15 @@
   
   <link name="RR_thigh_link">
     <inertial>
-      <origin xyz="-0.0058384 -0.11053 -0.054274" rpy="0 0 0" />
-      <mass value="4.863" />
+      <origin xyz="-0.0078125 -0.098155 -0.057314" rpy="0 0 0" />
+      <mass value="5.1480000" />
       <inertia
-        ixx="0.0652886"
-        ixy="-0.0009125"
-        ixz="-0.0034219"
-        iyy="0.0630281"
-        iyz="-0.0085171"
-        izz="0.0169645" />
+        ixx="0.0689521"
+        ixy="-0.0012166"
+        ixz="-0.0044718"
+        iyy="0.0669086"
+        iyz="-0.0088320"
+        izz="0.0182506" />
     </inertial>
     <visual>
       <origin xyz="0 0 0" rpy="0 0 0" />
@@ -576,6 +653,7 @@
         <color rgba="1 1 1 1" />
       </material>
     </visual>
+    <!-- Original simplified collision geometry; uncomment to restore.
     <collision>
       <origin xyz="0 -0.07 0" rpy="1.57079 0 0" />
       <geometry>
@@ -586,7 +664,13 @@
       <origin xyz="0 -0.13 -0.15" rpy="0 0 0" />
       <geometry>
         <box size="0.06 0.05 0.34"/>
-        <!-- <mesh filename="../meshes/RR_thigh_link.STL" /> -->
+      </geometry>
+    </collision>
+    -->
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="../meshes/RR_thigh_link.STL" />
       </geometry>
     </collision>
   </link>
@@ -601,15 +685,15 @@
   
   <link name="RR_calf_link">
     <inertial>
-      <origin xyz="0.023812 -2.9288E-05 -0.18065" rpy="0 0 0" />
-      <mass value="1.428" />
+      <origin xyz="0.01901 2.7134E-05 -0.17452" rpy="0 0 0" />
+      <mass value="1.3740000" />
       <inertia
-        ixx="0.0233638"
-        ixy="-0.0000007"
-        ixz="0.0013330"
-        iyy="0.0239242"
-        iyz="-0.0000071"
-        izz="0.0008714" />
+        ixx="0.0231021"
+        ixy="0.0000007"
+        ixz="0.0008686"
+        iyy="0.0236226"
+        iyz="0.0000065"
+        izz="0.0008468" />
     </inertial>
     <visual>
       <origin xyz="0 0 0" rpy="0 0 0" />
@@ -620,11 +704,18 @@
         <color rgba="1 1 1 1" />
       </material>
     </visual>
+    <!-- Original simplified collision geometry; uncomment to restore.
     <collision>
       <origin xyz="0.02 0 -0.18" rpy="0 0 0" />
       <geometry>
         <box size="0.045 0.045 0.25"/>
-        <!-- <mesh filename="../meshes/RR_calf_link.STL" /> -->
+      </geometry>
+    </collision>
+    -->
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <mesh filename="../meshes/RR_calf_link.STL" />
       </geometry>
     </collision>
   </link>
@@ -639,15 +730,15 @@
   
   <link name="RR_foot_link">
     <inertial>
-      <origin xyz="-0.0032387 6.3251E-08 -0.0049871" rpy="0 0 0" />
-      <mass value="0.156" />
+      <origin xyz="-0.010417 6.3106E-08 -0.015442" rpy="0 0 0" />
+      <mass value="0.1360000" />
       <inertia
-        ixx="0.0000724"
+        ixx="0.0000635"
         ixy="0.0000000"
-        ixz="0.0000134"
-        iyy="0.0000696"
+        ixz="0.0000119"
+        iyy="0.0000607"
         iyz="0.0000000"
-        izz="0.0000844" />
+        izz="0.0000731" />
     </inertial>
     <visual>
       <origin xyz="0 0 0" rpy="0 0 0" />
